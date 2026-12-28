@@ -41,7 +41,7 @@ function badge(m) {
   if (got[m.id] && got[m.id] !== m.ver) return t.b_upd;
   return !got[m.id] && Date.now() - m.upd < 7 * 864e5 ? t.b_new : '';
 }
-let view = 'list';
+let view = 'home';
 const katName = k => katIme(k, L);
 function renderList() {
   const chips = ['', ...KAT.filter(k => k === kat || S.mods?.some(m => katId(m.kat) === k))].map(k => `<button data-k="${k}" aria-pressed="${k === kat}">${k ? katName(k) : t.all}</button>`).join('');
@@ -59,10 +59,15 @@ function renderList() {
 /* ---------- Obavještenja i ideje ---------- */
 let rub = 'obavijesti';   // koja je rubrika otvorena: obavijesti | ideje
 const seen = () => +mem('vidio') || 0;
-function renderTabs() {
-  const novo = view === 'feed' && rub === 'obavijesti' ? 0 : (S.obavijesti || []).filter(o => o.ts > seen() && o.uid !== S.user?.uid).length;
-  const tab = (h, on, n) => `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${n}</a>`;
-  $('tabs').innerHTML = tab('obavijesti', view === 'feed' && rub === 'obavijesti', t.r_obav + (novo ? ` <small>${novo}</small>` : '')) + tab('', view === 'list', t.r_mod) + tab('ideje', view === 'feed' && rub === 'ideje', t.r_ide);
+const RUB = {
+  obavijesti: ['#c9341a', '<path fill="#fff6d0" d="M112 76h34l62-34v100l-62-34h-34z"/><path fill="#f4d35e" d="M122 110h24l8 34h-22z"/><path fill="none" stroke="#fff6d0" stroke-width="7" stroke-linecap="round" d="M222 74q10 18 0 36"/>'],
+  modovi: ['#7fa650', ART.traktori[1]],
+  ideje: ['#22351f', '<circle cx="160" cy="76" r="42" fill="#f4d35e"/><path fill="#f4d35e" d="M138 104h44v18h-44z"/><path fill="#fff6d0" d="M140 126h40v9h-40zM146 139h28v9h-28z"/><path fill="none" stroke="#22351f" stroke-width="5" d="M146 78l14 12 14-12M160 90v30"/>']
+};
+function renderHome() {
+  const o = S.obavijesti, novo = (o || []).filter(x => x.ts > seen() && x.uid !== S.user?.uid).length, zadnje = o?.length ? o.reduce((a, b) => a.ts > b.ts ? a : b) : null;
+  const red = (h, n, sub, br) => `<a data-r href="#${h}"><span class="ri" style="background:${RUB[h][0]}"><svg viewBox="${h === 'modovi' ? 77 : 74} 2 180 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${RUB[h][1]}</svg></span><span><b>${n}${br ? `<small>${br}</small>` : ''}</b><span class="mute">${sub}</span></span><i aria-hidden="true">›</i></a>`;
+  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
 }
 function renderFeed() {
   const ide = rub === 'ideje', all = S[rub];
@@ -117,7 +122,7 @@ $('d-side').onclick = run(async e => {
     if (navigator.share && !demo) return navigator.share({ title: m.naziv, url }).catch(() => {});
     try { await navigator.clipboard.writeText(url); toast(t.copied); } catch (x) { toast(t.copyfail); }
   }
-  if (b.id === 'del' && await ask(t.delq(m.naziv))) { await api.del(m.id); location.hash = ''; toast(t.deleted); }
+  if (b.id === 'del' && await ask(t.delq(m.naziv))) { await api.del(m.id); location.hash = 'modovi'; toast(t.deleted); }
 });
 $('koms').onclick = run(async e => { const k = e.target.closest('[data-kd]'); if (k) await api.delComment(cur, k.dataset.kd); });
 $('kf').onsubmit = e => { e.preventDefault(); run(async () => { const x = $('ktext').value.trim(); if (!x) return; await api.comment(cur, x); $('ktext').value = ''; })(); };
@@ -220,12 +225,12 @@ function texts() {
 const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
-  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'obavijesti' || h === 'ideje' ? 'feed' : h === 'app' ? 'app' : 'list';
+  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'obavijesti' || h === 'ideje' ? 'feed' : h === 'app' ? 'app' : h === 'modovi' ? 'list' : 'home';
   if (view === 'feed' && rub !== h) { rub = h; $('fd-f').reset(); $('fd-new').open = false; }
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
   if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; $('ktext').value = ''; }
-  for (const v of ['list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view;
+  for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view;
   if (was !== view || id) scrollTo(0, 0);
   render();
 }
@@ -233,12 +238,12 @@ function render() {
   $('getapp').hidden = instalirana();
   // bez prijave se vide samo ulaz, račun i stranica za preuzimanje aplikacije
   const locked = S.ready && !S.user && !['app', 'me'].includes(view);
-  for (const v of ['list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view || locked;
+  for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view || locked;
   $('v-gate').hidden = !locked;
   if (!S.member) { unsub?.(); unsub = null; gal = []; koms = []; }
   if (S.mods || (S.ready && !S.user) || view === 'app') window.__splashDone?.();
   if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
-  renderMe(); renderList(); $('tabs').hidden = locked || !['list', 'feed'].includes(view); if (view === 'feed') renderFeed(); renderTabs(); if (view === 'app') renderApp();
+  renderMe(); renderList(); if (view === 'feed') renderFeed(); renderHome(); if (view === 'app') renderApp();
   if (view === 'mod') {
     if (api && S.member && cur && !unsub) {
       const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });
