@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { mods: null, user: null, admin: false, upload: false, users: [] };
+export const S = { mods: null, user: null, admin: false, owner: false, upload: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -16,13 +16,13 @@ async function openFirebase(change, fail) {
   catch (e) { db = F.getFirestore(app); }
   const list = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
   const mod = id => F.doc(db, 'mods', id), pics = id => F.doc(db, 'slike', id), kom = id => F.collection(db, 'mods', id, 'komentari');
-  let offs = [];
+  let offs = [], usersOff = null;
 
   F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); });
 
   U.onAuthStateChanged(auth, async u => {
-    offs.forEach(f => f()); offs = [];
-    Object.assign(S, { user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, upload: false, users: [] });
+    offs.forEach(f => f()); offs = []; usersOff?.(); usersOff = null;
+    Object.assign(S, { user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, users: [], adminUid: null });
     change();
     if (!u) return;
     try {
@@ -31,10 +31,14 @@ async function openFirebase(change, fail) {
       if (!as.exists()) { await F.setDoc(a, { uid: u.uid }).catch(() => {}); as = await F.getDoc(a); }   // prva prijava = administrator
       if (!(await F.getDoc(me)).exists()) await F.setDoc(me, { ime: S.user.ime.slice(0, 80), upload: false });
       if (S.user?.uid !== u.uid) return;
-      S.admin = as.data()?.uid === u.uid;
-      offs.push(F.onSnapshot(me, s => { S.upload = S.admin || !!s.data()?.upload; change(); }, fail));
-      if (S.admin) offs.push(F.onSnapshot(F.collection(db, 'korisnici'), s => { S.users = list(s); change(); }, fail));
-      change();
+      S.adminUid = as.data()?.uid;
+      // administrator = prva prijava; vlasnik (vlasnik: true) ima iste ovlasti
+      offs.push(F.onSnapshot(me, s => {
+        S.owner = !!s.data()?.vlasnik; S.admin = S.owner || S.adminUid === u.uid; S.upload = S.admin || !!s.data()?.upload;
+        if (S.admin && !usersOff) usersOff = F.onSnapshot(F.collection(db, 'korisnici'), l => { S.users = list(l); change(); }, e => { usersOff = null; if (S.admin) fail(e); });
+        if (!S.admin && usersOff) { usersOff(); usersOff = null; S.users = []; }
+        change();
+      }, fail));
     } catch (e) { fail(e); }
   });
 
@@ -66,7 +70,7 @@ async function openFirebase(change, fail) {
     comments: (id, cb) => F.onSnapshot(kom(id), s => cb(list(s)), fail),
     comment: (id, text) => F.addDoc(kom(id), { uid: S.user.uid, ime: S.user.ime.slice(0, 80), text, ts: Date.now() }),
     delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
-    setUpload: (uid, on) => F.updateDoc(F.doc(db, 'korisnici', uid), { upload: on })
+    setRole: (uid, role) => F.updateDoc(F.doc(db, 'korisnici', uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' })
   };
 }
 
@@ -81,7 +85,7 @@ function openDemo(change) {
     m('d4', 'FAP 1620', 'kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
     m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
-  Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
+  Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
   setTimeout(change);
   return {
@@ -98,6 +102,6 @@ function openDemo(change) {
     comments(id, cb) { watch = { id, cb }; ping(id); return () => { watch = null; }; },
     async comment(id, text) { (kom[id] ??= []).push({ id: 'k' + Date.now(), uid: 'me', ime: S.user.ime, text, ts: Date.now() }); ping(id); },
     async delComment(id, k) { kom[id] = kom[id].filter(x => x.id !== k); ping(id); },
-    async setUpload(uid, on) { S.users.find(u => u.id === uid).upload = on; change(); }
+    async setRole(uid, role) { Object.assign(S.users.find(u => u.id === uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' }); change(); }
   };
 }

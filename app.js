@@ -88,7 +88,7 @@ $('d-side').onclick = run(async e => {
 });
 $('koms').onclick = run(async e => { const k = e.target.closest('[data-kd]'); if (k) await api.delComment(cur, k.dataset.kd); });
 $('kf').onsubmit = e => { e.preventDefault(); run(async () => { const x = $('ktext').value.trim(); if (!x) return; await api.comment(cur, x); $('ktext').value = ''; })(); };
-const ask = txt => new Promise(r => { const d = $('ask'); $('askt').textContent = txt; d.returnValue = ''; $('askY').onclick = () => d.close('y'); $('askN').onclick = () => d.close(''); d.onclose = () => r(d.returnValue === 'y'); d.showModal(); });
+const ask = (txt, yes = t.del) => new Promise(r => { const d = $('ask'); $('askt').textContent = txt; $('askY').textContent = yes; const end = v => { d.close(); r(v); }; $('askY').onclick = () => end(true); $('askN').onclick = () => end(false); d.oncancel = () => r(false); d.showModal(); });
 
 /* ---------- Obrazac ---------- */
 let editId = null, formReady = '';
@@ -136,16 +136,21 @@ $('mf').onsubmit = async e => {
 /* ---------- Račun ---------- */
 function renderMe() {
   $('me').textContent = S.user ? S.user.ime.trim()[0]?.toUpperCase() || '?' : '☰'; $('me').setAttribute('aria-label', t.profile);
-  $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.admin ? t.admin : S.upload ? t.upl : '';
+  $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.user && S.adminUid === S.user.uid ? t.admin : S.owner ? t.owner : S.upload ? t.upl : '';
   $('p-in').hidden = !!S.user; $('p-out').hidden = !S.user; $('p-users').hidden = !S.admin;
   $('p-lang').innerHTML = [['hr', 'Hrvatski'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
   $('p-th').innerHTML = ['', 'light', 'dark'].map((k, i) => `<button data-h="${k}" aria-pressed="${k === (mem('theme') || '')}">${t.th[i]}</button>`).join('');
-  $('ulist').innerHTML = S.users.filter(u => u.id !== S.user?.uid).map(u => `<label class="chk"><input type="checkbox" data-u="${esc(u.id)}" ${u.upload ? 'checked' : ''}><span>${esc(u.ime)}</span></label>`).join('');
+  const role = u => u.vlasnik ? 'vlasnik' : u.upload ? 'objava' : 'korisnik', others = S.users.filter(u => u.id !== S.user?.uid).sort((a, b) => a.ime.localeCompare(b.ime, 'hr'));
+  $('ulist').innerHTML = others.map(u => `<div class="usr"><b>${esc(u.ime)}</b>${u.id === S.adminUid ? `<span>${t.admin}</span>` : `<select data-u="${esc(u.id)}" aria-label="${esc(u.ime)}">${[['korisnik', t.member], ['objava', t.upl], ['vlasnik', t.owner]].map(([k, n]) => `<option value="${k}" ${k === role(u) ? 'selected' : ''}>${n}</option>`).join('')}</select>`}</div>`).join('') || `<p class="mute">${t.nousers}</p>`;
 }
 $('me').onclick = () => location.hash = 'racun';
 $('p-out').onclick = run(() => api.logout());
 document.querySelectorAll('[data-login]').forEach(b => b.onclick = run(() => api.login()));
-$('ulist').onchange = run(e => api.setUpload(e.target.dataset.u, e.target.checked));
+$('ulist').onchange = async e => {
+  const uid = e.target.dataset.u, role = e.target.value, u = S.users.find(x => x.id === uid);
+  try { if (role !== 'vlasnik' || await ask(t.ownq(u.ime), t.ok)) { await api.setRole(uid, role); toast(t.rolesaved); } } catch (x) { fail(x); }
+  renderMe();
+};
 $('p-lang').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { L = b.dataset.l; mem('lang', L); texts(); render(); } };
 const theme = h => { if (h) document.documentElement.dataset.theme = h; };
 theme(mem('theme'));
