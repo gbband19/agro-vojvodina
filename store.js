@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { mods: null, user: null, admin: false, owner: false, upload: false, users: [], adminUid: null };
+export const S = { mods: null, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -15,14 +15,14 @@ async function openFirebase(change, fail) {
   try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
   catch (e) { db = F.getFirestore(app); }
   const list = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
-  const mod = id => F.doc(db, 'mods', id), pics = id => F.doc(db, 'slike', id), kom = id => F.collection(db, 'mods', id, 'komentari');
+  const mod = id => F.doc(db, 'mods', id), pics = id => F.doc(db, 'slike', id), links = id => F.doc(db, 'linkovi', id), kom = id => F.collection(db, 'mods', id, 'komentari');
   let offs = [], usersOff = null;
 
   F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); });
 
   U.onAuthStateChanged(auth, async u => {
     offs.forEach(f => f()); offs = []; usersOff?.(); usersOff = null;
-    Object.assign(S, { user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, users: [], adminUid: null });
+    Object.assign(S, { user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
     change();
     if (!u) return;
     try {
@@ -34,7 +34,7 @@ async function openFirebase(change, fail) {
       S.adminUid = as.data()?.uid;
       // administrator = prva prijava; vlasnik (vlasnik: true) ima iste ovlasti
       offs.push(F.onSnapshot(me, s => {
-        S.owner = !!s.data()?.vlasnik; S.admin = S.owner || S.adminUid === u.uid; S.upload = S.admin || !!s.data()?.upload;
+        S.member = s.exists(); S.owner = !!s.data()?.vlasnik; S.admin = S.owner || S.adminUid === u.uid; S.upload = S.admin || !!s.data()?.upload;
         if (S.admin && !usersOff) usersOff = F.onSnapshot(F.collection(db, 'korisnici'), l => { S.users = list(l); change(); }, e => { usersOff = null; if (S.admin) fail(e); });
         if (!S.admin && usersOff) { usersOff(); usersOff = null; S.users = []; }
         change();
@@ -53,18 +53,21 @@ async function openFirebase(change, fail) {
       }
     },
     logout: () => U.signOut(auth),
-    async save(id, data, images) {
+    async save(id, { link, ...data }, images) {
       const ref = id ? mod(id) : F.doc(F.collection(db, 'mods')), b = F.writeBatch(db);
       if (id) b.update(ref, data); else b.set(ref, { ...data, uid: S.user.uid, ts: data.upd, dl: 0, likes: [] });
-      b.set(pics(ref.id), { list: images });
+      b.set(pics(ref.id), { list: images }); b.set(links(ref.id), { link });   // link vide samo prijavljeni članovi
       await b.commit(); return ref.id;
     },
     async del(id) {
       const ks = await F.getDocs(kom(id)), b = F.writeBatch(db);
-      ks.docs.slice(0, 450).forEach(d => b.delete(d.ref)); b.delete(pics(id)); b.delete(mod(id));
+      ks.docs.slice(0, 450).forEach(d => b.delete(d.ref)); b.delete(pics(id)); b.delete(links(id)); b.delete(mod(id));
       await b.commit();
     },
     images: async id => (await F.getDoc(pics(id))).data()?.list || [],
+    link: async id => (await F.getDoc(links(id))).data()?.link || '',
+    // stari zapis s javnim linkom premjesti u zaštićeni dio
+    hideLink(m) { const b = F.writeBatch(db); b.set(links(m.id), { link: m.link }); b.update(mod(m.id), { link: F.deleteField() }); return b.commit(); },
     dl: id => F.updateDoc(mod(id), { dl: F.increment(1) }),
     like: (id, on) => F.updateDoc(mod(id), { likes: on ? F.arrayUnion(S.user.uid) : F.arrayRemove(S.user.uid) }),
     comments: (id, cb) => F.onSnapshot(kom(id), s => cb(list(s)), fail),
@@ -85,18 +88,19 @@ function openDemo(change) {
     m('d4', 'FAP 1620', 'kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
     m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
-  Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
+  Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
   setTimeout(change);
   return {
-    async login() { Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true }); change(); },
-    async logout() { Object.assign(S, { user: null, admin: false, upload: false }); change(); },
+    async login() { Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true }); change(); },
+    async logout() { Object.assign(S, { user: null, admin: false, upload: false, member: false }); change(); },
     async save(id, data, images) {
       if (id) Object.assign(get(id), data); else { id = 'n' + Date.now(); S.mods.push({ ...data, id, uid: 'me', ts: data.upd, dl: 0, likes: [] }); }
       pic[id] = images; change(); return id;
     },
     async del(id) { S.mods = S.mods.filter(x => x.id !== id); change(); },
     images: async id => pic[id] || [],
+    link: async id => get(id).link, hideLink() {},
     async dl(id) { get(id).dl++; change(); },
     async like(id, on) { const o = get(id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },
     comments(id, cb) { watch = { id, cb }; ping(id); return () => { watch = null; }; },

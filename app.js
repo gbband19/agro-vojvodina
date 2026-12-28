@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem('fsmods-' + k); localStorage.setItem('fsmods-' + k, v); } catch (e) { return null; } };
 let L = mem('lang'); if (!T[L]) L = /^de/i.test(navigator.language) ? 'de' : /^en/i.test(navigator.language) ? 'en' : 'hr';
-let t = T[L], api = null, kat = '', cur = null, unsub = null, pics = [], gal = [], koms = [];
+let t = T[L], api = null, kat = '', cur = null, unsub = null, pics = [], gal = [], koms = [], link = null;
 let got = {}; try { got = JSON.parse(mem('got')) || {}; } catch (e) {}   // koju verziju je ovaj uređaj preuzeo
 
 const date = ms => new Date(ms).toLocaleDateString(L === 'en' ? 'en-GB' : L);
@@ -64,10 +64,10 @@ function renderMod() {
   $('d-head').innerHTML = `<h1 id="d-name">${esc(m.naziv)}</h1><div class="mute">${esc(katName(m.kat))}</div>`;
   $('d-main').innerHTML = `${m.opis ? `<h2>${t.desc}</h2><p class="text">${esc(m.opis)}</p>` : ''}${m.novo ? `<h2>${t.news} (${esc(m.ver)})</h2><p class="text">${esc(m.novo)}</p>` : ''}
     <h2>${t.inst}</h2><ol><li>${t.i1}</li><li>${t.i2}</li><li>${t.i3}</li></ol>`;
-  $('d-side').innerHTML = `<div class="acts"><a class="btn get" id="dl" href="${okLink(m.link) ? esc(m.link) : '#'}" target="_blank" rel="noopener noreferrer">${t.dl}${m.mb ? ` (${esc(m.mb)} MB)` : ''}</a>
+  $('d-side').innerHTML = `<div class="acts">${S.member && okLink(link || '') ? `<a class="btn get" id="dl" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${t.dl}${m.mb ? ` (${esc(m.mb)} MB)` : ''}</a>` : S.user ? `<button class="btn get" disabled>${t.dl}</button>` : `<button class="btn get" id="dlin">${t.dllogin}</button>`}
     <button class="btn line" id="like" aria-pressed="${!!liked}" aria-label="${t.like}">${liked ? '♥' : '♡'} ${m.likes.length}</button><button class="btn line" id="share">${t.share}</button>
     ${mayEdit(m) ? `<a class="btn line" href="#uredi-${esc(m.id)}">${t.edit}</a><button class="btn line" id="del">${t.del}</button>` : ''}</div>
-    ${got[m.id] ? `<p class="mute">${esc(t.have(got[m.id]))}</p>` : ''}
+    ${S.user ? '' : `<p class="mute">${t.dlhint}</p>`}${got[m.id] ? `<p class="mute">${esc(t.have(got[m.id]))}</p>` : ''}
     <dl>${[[t.ver, m.ver], [t.date, date(m.upd)], [t.author, m.autor || '–'], [t.mp, m.mp ? t.yes : t.no], [t.dls, +m.dl || 0]].map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
   renderKoms();
 }
@@ -76,8 +76,9 @@ function renderKoms() {
   $('koms').innerHTML = koms.length ? [...koms].sort((a, b) => b.ts - a.ts).map(k => `<div class="kom"><div><b>${esc(k.ime)}</b> <span class="mute">${date(k.ts)}</span><p>${esc(k.text)}</p></div>${S.user && (k.uid === S.user.uid || (m && mayEdit(m))) ? `<button class="x" data-kd="${esc(k.id)}" aria-label="${t.del}">×</button>` : ''}</div>`).join('') : `<p class="mute">${t.nocom}</p>`;
 }
 $('d-side').onclick = run(async e => {
-  const b = e.target.closest('#dl,#like,#share,#del'), m = S.mods.find(x => x.id === cur); if (!b || !m) return;
+  const b = e.target.closest('#dl,#dlin,#like,#share,#del'), m = S.mods.find(x => x.id === cur); if (!b || !m) return;
   if (b.id === 'dl') { const first = got[m.id] !== m.ver; got[m.id] = m.ver; mem('got', JSON.stringify(got)); if (first) await api.dl(m.id); }
+  if (b.id === 'dlin') return api.login();
   if (b.id === 'like') { if (!S.user) return api.login(); await api.like(m.id, !m.likes.includes(S.user.uid)); }
   if (b.id === 'share') {
     const url = location.href;
@@ -98,7 +99,7 @@ async function openForm(id) {
   formReady = id || 'novi'; editId = id; const v = m || { ver: '1.0.0.0', mp: true, kat: KAT[0], autor: S.user?.ime };
   for (const [k, f] of Object.entries({ name: 'naziv', link: 'link', kat: 'kat', ver: 'ver', mb: 'mb', autor: 'autor', desc: 'opis', news: 'novo' })) $('f-' + k).value = v[f] ?? '';
   $('f-mp').checked = !!v.mp; $('f-pics').value = ''; pics = []; thumbs();
-  if (m) { $('f-save').disabled = true; try { const p = await api.images(id); if (editId === id) { pics = p.filter(okPic); thumbs(); $('f-save').disabled = false; } } catch (e) { fail(e); } }
+  if (m) { $('f-save').disabled = true; try { const [p, l] = await Promise.all([api.images(id), api.link(id)]); if (editId === id) { $('f-link').value = l; pics = p.filter(okPic); thumbs(); $('f-save').disabled = false; } } catch (e) { fail(e); } }
   else $('f-save').disabled = false;
 }
 const thumbs = () => $('thumbs').innerHTML = pics.map((p, i) => `<div class="pic"><img src="${p}" alt=""><button type="button" data-i="${i}" aria-label="${t.rm}">×</button></div>`).join('');
@@ -167,25 +168,28 @@ function texts() {
   $('sort').innerHTML = ['new', 'dl', 'like', 'az'].map(x => `<option value="${x}">${t['s_' + x]}</option>`).join(''); $('sort').value = s;
   $('f-kat').innerHTML = KAT.map((x, i) => `<option value="${x}">${t.kat[i]}</option>`).join(''); if (k) $('f-kat').value = k;
 }
-let view = 'list';
+let view = 'list'; const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
   view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : 'list';
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
-  if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; $('ktext').value = ''; }
+  if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; $('ktext').value = ''; }
   for (const v of ['list', 'mod', 'form', 'me']) $('v-' + v).hidden = v !== view;
   if (was !== view || id) scrollTo(0, 0);
   render();
 }
 function render() {
   if (S.mods) window.__splashDone?.();
+  if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
   renderMe(); renderList();
   if (view === 'mod') {
     if (api && cur && !unsub) {
       const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });
       api.images(id).then(p => { if (cur === id) { gal = p.filter(okPic); renderMod(); } }).catch(fail);
     }
+    if (!S.member) link = null;
+    else if (api && cur && link === null) { const id = cur; link = ''; api.link(id).then(l => { if (cur === id && S.member) { link = l; renderMod(); } }).catch(e => { if (cur === id) fail(e); }); }
     renderMod();
   }
   if (view === 'form') {
