@@ -64,12 +64,13 @@ const RUB = {
   obavijesti: '<path d="M240,120a40,40,0,0,1-40,40H160V80h40A40,40,0,0,1,240,120Z" opacity=".28"/><path d="M248,120a48.05,48.05,0,0,0-48-48H160.2c-2.91-.17-53.62-3.74-101.91-44.24A16,16,0,0,0,32,40V200a16,16,0,0,0,26.29,12.25c37.77-31.68,77-40.76,93.71-43.3v31.72A16,16,0,0,0,159.12,214l11,7.33A16,16,0,0,0,194.5,212l11.77-44.36A48.07,48.07,0,0,0,248,120ZM48,199.93V40h0c42.81,35.91,86.63,45,104,47.24v65.48C134.65,155,90.84,164.07,48,199.93Zm131,8,0,.11-11-7.33V168h21.6ZM200,152H168V88h32a32,32,0,1,1,0,64Z"/>',
   modovi: '<path d="M240,188a28,28,0,1,1-28-28A28,28,0,0,1,240,188ZM68,128a44,44,0,1,0,44,44A44,44,0,0,0,68,128Z" opacity=".28"/><path d="M240,165.41V134a15.89,15.89,0,0,0-11.4-15.32l-.21-.06L192,108.71V72a8,8,0,0,0-16,0v32.38l-24-6.5V56h8a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16h8V88H40a8,8,0,0,0,0,16H68a68.07,68.07,0,0,1,68,68v12a8,8,0,0,0,8,8h32.23A36,36,0,1,0,240,165.41ZM68,88H64V56h72v66.77A83.92,83.92,0,0,0,68,88Zm84,26.45L224,134v20.1A36,36,0,0,0,178.06,176H152ZM212,208a20,20,0,1,1,20-20A20,20,0,0,1,212,208ZM68,120a52,52,0,1,0,52,52A52.06,52.06,0,0,0,68,120Zm0,88a36,36,0,1,1,36-36A36,36,0,0,1,68,208Zm12-36a12,12,0,1,1-12-12A12,12,0,0,1,80,172Z"/>',
   izrada: '<path d="M224,96a64,64,0,0,1-94.94,56L73,217A24,24,0,0,1,39,183L104,126.94a64,64,0,0,1,80-90.29L144,80l5.66,26.34L176,112l43.35-40A63.8,63.8,0,0,1,224,96Z" opacity=".28"/><path d="M226.76,69a8,8,0,0,0-12.84-2.88l-40.3,37.19-17.23-3.7-3.7-17.23,37.19-40.3A8,8,0,0,0,187,29.24,72,72,0,0,0,88,96,72.34,72.34,0,0,0,94,124.94L33.79,177c-.15.12-.29.26-.43.39a32,32,0,0,0,45.26,45.26c.13-.13.27-.28.39-.42L131.06,162A72,72,0,0,0,232,96,71.56,71.56,0,0,0,226.76,69ZM160,152a56.14,56.14,0,0,1-27.07-7,8,8,0,0,0-9.92,1.77L67.11,211.51a16,16,0,0,1-22.62-22.62L109.18,133a8,8,0,0,0,1.77-9.93,56,56,0,0,1,58.36-82.31l-31.2,33.81a8,8,0,0,0-1.94,7.1L141.83,108a8,8,0,0,0,6.14,6.14l26.35,5.66a8,8,0,0,0,7.1-1.94l33.81-31.2A56.06,56.06,0,0,1,160,152Z"/>',
-  ideje: '<path d="M208,104a79.86,79.86,0,0,1-30.59,62.92A24.29,24.29,0,0,0,168,186v6a8,8,0,0,1-8,8H96a8,8,0,0,1-8-8v-6a24.11,24.11,0,0,0-9.3-19A79.87,79.87,0,0,1,48,104.45C47.76,61.09,82.72,25,126.07,24A80,80,0,0,1,208,104Z" opacity=".28"/><path d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.5C39.74,56.83,78.26,17.15,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.64,71.64,0,0,0,27.64,56.3h0A32,32,0,0,1,96,186v6h24V147.31L90.34,117.66a8,8,0,0,1,11.32-11.32L128,132.69l26.34-26.35a8,8,0,0,1,11.32,11.32L136,147.31V192h24v-6a32.12,32.12,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Z"/>'
+  ideje: '<path d="M208,104a79.86,79.86,0,0,1-30.59,62.92A24.29,24.29,0,0,0,168,186v6a8,8,0,0,1-8,8H96a8,8,0,0,1-8-8v-6a24.11,24.11,0,0,0-9.3-19A79.87,79.87,0,0,1,48,104.45C47.76,61.09,82.72,25,126.07,24A80,80,0,0,1,208,104Z" opacity=".28"/><path d="M176,232a8,8,0,0,1-8,8H88a8,8,0,0,1,0-16h80A8,8,0,0,1,176,232Zm40-128a87.55,87.55,0,0,1-33.64,69.21A16.24,16.24,0,0,0,176,186v6a16,16,0,0,1-16,16H96a16,16,0,0,1-16-16v-6a16,16,0,0,0-6.23-12.66A87.59,87.59,0,0,1,40,104.5C39.74,56.83,78.26,17.15,125.88,16A88,88,0,0,1,216,104Zm-16,0a72,72,0,0,0-73.74-72c-39,.92-70.47,33.39-70.26,72.39a71.64,71.64,0,0,0,27.64,56.3h0A32,32,0,0,1,96,186v6h24V147.31L90.34,117.66a8,8,0,0,1,11.32-11.32L128,132.69l26.34-26.35a8,8,0,0,1,11.32,11.32L136,147.31V192h24v-6a32.12,32.12,0,0,1,12.47-25.35A71.65,71.65,0,0,0,200,104Z"/>',
+  donacije: '<path d="M16,152H48v56H16a8,8,0,0,1-8-8V160A8,8,0,0,1,16,152ZM192.54,40A39.12,39.12,0,0,0,156,64a39.12,39.12,0,0,0-36.54-24C97.67,40,80,58.31,80,80c0,14.56,7,27.71,16.73,40H140a20,20,0,0,1,0,40h4l37.78-8.68C203.82,135.07,232,109.23,232,80,232,58.31,214.33,40,192.54,40Z" opacity=".28"/><path d="M230.33,141.06a24.34,24.34,0,0,0-18.61-4.77C230.5,117.33,240,98.48,240,80c0-26.47-21.29-48-47.46-48A47.58,47.58,0,0,0,156,48.75,47.58,47.58,0,0,0,119.46,32C93.29,32,72,53.53,72,80c0,11,3.24,21.69,10.06,33a31.87,31.87,0,0,0-14.75,8.4L44.69,144H16A16,16,0,0,0,0,160v40a16,16,0,0,0,16,16H120a7.93,7.93,0,0,0,1.94-.24l64-16a6.94,6.94,0,0,0,1.19-.4L226,182.82l.44-.2a24.6,24.6,0,0,0,3.93-41.56ZM119.46,48A31.15,31.15,0,0,1,148.6,67a8,8,0,0,0,14.8,0,31.15,31.15,0,0,1,29.14-19C209.59,48,224,62.65,224,80c0,19.51-15.79,41.58-45.66,63.9l-11.09,2.55A28,28,0,0,0,140,112H100.68C92.05,100.36,88,90.12,88,80,88,62.65,102.41,48,119.46,48ZM16,160H40v40H16Zm203.43,8.21-38,16.18L119,200H56V155.31l22.63-22.62A15.86,15.86,0,0,1,89.94,128H140a12,12,0,0,1,0,24H112a8,8,0,0,0,0,16h32a8.32,8.32,0,0,0,1.79-.2l67-15.41.31-.08a8.6,8.6,0,0,1,6.3,15.9Z"/>'
 };
 function renderHome() {
   const o = S.obavijesti, novo = (o || []).filter(x => x.ts > seen() && x.uid !== S.user?.uid).length, zadnje = o?.length ? o.reduce((a, b) => a.ts > b.ts ? a : b) : null;
   const red = (h, n, sub, br) => `<a data-r href="#${h}"><span class="ri"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${RUB[h]}</svg></span><span><b>${n}${br ? `<small>${br}</small>` : ''}</b><span class="mute">${sub}</span></span><svg class="rs" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
-  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('izrada', t.r_izr, !S.izrada ? t.load1 : S.izrada.length ? S.izrada.map(x => esc(x.naslov) + (x.posto ? ` (${+x.posto} %)` : '')).slice(0, 3).join(', ') : t.noizr) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
+  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('izrada', t.r_izr, !S.izrada ? t.load1 : S.izrada.length ? S.izrada.map(x => esc(x.naslov) + (x.posto ? ` (${+x.posto} %)` : '')).slice(0, 3).join(', ') : t.noizr) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide) + red('donacije', t.r_don, t.donsub);
 }
 // jedna slika se vidi cijela; više njih se lista prstom ili strelicama
 function slikeObjave(o) {
@@ -269,6 +270,9 @@ function renderApp() {
 addEventListener('bip', () => { if (view === 'app') renderApp(); });
 addEventListener('appinstalled', () => { window.__bip = null; toast(t.hasapp); render(); });
 $('a-inst').onclick = async () => { const e = window.__bip; if (!e) return; window.__bip = null; e.prompt(); await e.userChoice; renderApp(); };
+const PAYPAL = 'https://www.paypal.com/paypalme/agrovojvodina';
+$('dn-pp').href = $('dn-u').href = PAYPAL; $('dn-u').textContent = PAYPAL.replace('https://www.', '');
+$('dn-c').onclick = async () => { try { await navigator.clipboard.writeText(PAYPAL); toast(t.copied); } catch (x) { toast(t.copyfail); } };
 const copyApp = async () => { try { await navigator.clipboard.writeText(APPURL); toast(t.copied); } catch (x) { toast(t.copyfail); } };
 $('a-copy').onclick = copyApp;
 $('a-share').onclick = () => navigator.share ? navigator.share({ title: APP.ime, text: t.sharetxt, url: APPURL }).catch(x => { if (x.name !== 'AbortError') copyApp(); }) : copyApp();
@@ -287,12 +291,12 @@ function texts() {
 const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
-  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : ['obavijesti', 'izrada', 'ideje'].includes(h) ? 'feed' : h === 'app' ? 'app' : h === 'modovi' ? 'list' : 'home';
+  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : ['obavijesti', 'izrada', 'ideje'].includes(h) ? 'feed' : h === 'app' ? 'app' : h === 'modovi' ? 'list' : h === 'donacije' ? 'don' : 'home';
   if (view === 'feed' && rub !== h) { rub = h; clearFd(); }
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
   if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; ked = null; $('ktext').value = ''; }
-  for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view;
+  for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app', 'don']) $('v-' + v).hidden = v !== view;
   if (was !== view || id) scrollTo(0, 0);
   render();
 }
@@ -300,7 +304,7 @@ function render() {
   $('getapp').hidden = instalirana();
   // bez prijave se vide samo ulaz, račun i stranica za preuzimanje aplikacije
   const locked = S.ready && !S.user && !['app', 'me'].includes(view);
-  for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view || locked;
+  for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app', 'don']) $('v-' + v).hidden = v !== view || locked;
   $('v-gate').hidden = !locked;
   const ed = location.hash.startsWith('#uredi-') ? 'm-' + location.hash.slice(7) : 'modovi';
   $('bk').hidden = locked || view === 'home'; $('bk').href = '#' + (view === 'form' ? ed : view === 'mod' ? 'modovi' : ''); $('bk').setAttribute('aria-label', t.nazad);
