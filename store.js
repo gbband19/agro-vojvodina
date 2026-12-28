@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { ready: false, mods: null, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
+export const S = { ready: false, mods: null, obavijesti: null, ideje: null, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -19,12 +19,12 @@ async function openFirebase(change, fail) {
   let offs = [], usersOff = null;
 
   // modovi se učitavaju tek kad je korisnik prijavljen i upisan kao član
-  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }));
+  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }), ...['obavijesti', 'ideje'].map(k => F.onSnapshot(F.query(F.collection(db, k), F.orderBy('ts', 'desc'), F.limit(100)), s => { S[k] = list(s); change(); }, e => { S[k] ??= []; fail(e); change(); })));
 
   U.onAuthStateChanged(auth, async u => {
     offs.forEach(f => f()); offs = []; usersOff?.(); usersOff = null;
     let reading = false;
-    Object.assign(S, { ready: true, mods: null, user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
+    Object.assign(S, { ready: true, mods: null, obavijesti: null, ideje: null, user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
     change();
     if (!u) return;
     try {
@@ -76,6 +76,9 @@ async function openFirebase(change, fail) {
     comments: (id, cb) => F.onSnapshot(kom(id), s => cb(list(s)), fail),
     comment: (id, text) => F.addDoc(kom(id), { uid: S.user.uid, ime: S.user.ime.slice(0, 80), text, ts: Date.now() }),
     delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
+    addPost: (k, d) => F.addDoc(F.collection(db, k), { ...d, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) }),
+    delPost: (k, id) => F.deleteDoc(F.doc(db, k, id)),
+    likeIdea: (id, on) => F.updateDoc(F.doc(db, 'ideje', id), { likes: on ? F.arrayUnion(S.user.uid) : F.arrayRemove(S.user.uid) }),
     setRole: (uid, role) => F.updateDoc(F.doc(db, 'korisnici', uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' })
   };
 }
@@ -85,12 +88,14 @@ function openDemo(change) {
   const pic = {}, kom = { d1: [{ id: 'k1', uid: 'x', ime: 'Primjer', text: 'Ovako izgleda komentar.', ts: now - day }] };
   const m = (id, naziv, kat, ver, mb, d, opis, novo) => ({ id, naziv, kat, ver, mb, opis, novo, autor: "Agro Vojvodina", mp: true, link, cover: '', uid: 'me', ts: now - d * day - 9 * day, upd: now - d * day, dl: 0, likes: [] });
   S.mods = [
-    m('d1', 'Balkan Pack', 'razno/palete', '2.0.0.0', 180, 1, 'Vreće, palete i kanisteri domaćih marki. Marka, kultura i količina biraju se u trgovini.', 'Primjer: ovdje piše što je novo u verziji.'),
-    m('d2', 'Torpedo 7506', 'traktori/srednji', '1.0.0.0', 95, 3, 'Primjer opisa moda.', ''),
-    m('d3', 'Agromehanika Kranj 600 l', 'gnojidba/prskalice', '1.1.0.0', 42, 8, 'Primjer opisa moda.', ''),
-    m('d4', 'FAP 1620', 'vozila/kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
-    m('d5', 'Zetor 5245', 'traktori/mali', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
+    m('d1', 'Balkan Pack', 'palete', '2.0.0.0', 180, 1, 'Vreće, palete i kanisteri domaćih marki. Marka, kultura i količina biraju se u trgovini.', 'Primjer: ovdje piše što je novo u verziji.'),
+    m('d2', 'Torpedo 7506', 'traktori', '1.0.0.0', 95, 3, 'Primjer opisa moda.', ''),
+    m('d3', 'Agromehanika Kranj 600 l', 'prikljucci', '1.1.0.0', 42, 8, 'Primjer opisa moda.', ''),
+    m('d4', 'FAP 1620', 'kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
+    m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
+  S.obavijesti = [{ id: 'o1', uid: 'x', ime: 'Primjer', naslov: 'Dobro došli', text: 'Primjer: ovdje administrator i vlasnik objavljuju novosti.', ts: now - day }];
+  S.ideje = [{ id: 'i1', uid: 'x', ime: 'Primjer', naslov: 'Zmaj 780', text: 'Primjer ideje koju je predložio član.', ts: now - 2 * day, likes: ['x'] }];
   Object.assign(S, { ready: true, user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
   setTimeout(change);
@@ -109,6 +114,9 @@ function openDemo(change) {
     comments(id, cb) { watch = { id, cb }; ping(id); return () => { watch = null; }; },
     async comment(id, text) { (kom[id] ??= []).push({ id: 'k' + Date.now(), uid: 'me', ime: S.user.ime, text, ts: Date.now() }); ping(id); },
     async delComment(id, k) { kom[id] = kom[id].filter(x => x.id !== k); ping(id); },
+    async addPost(k, d) { S[k] = [{ ...d, id: 'p' + Date.now(), uid: 'me', ime: S.user.ime, ts: Date.now(), likes: [] }, ...S[k]]; change(); },
+    async delPost(k, id) { S[k] = S[k].filter(x => x.id !== id); change(); },
+    async likeIdea(id, on) { const o = S.ideje.find(x => x.id === id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },
     async setRole(uid, role) { Object.assign(S.users.find(u => u.id === uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' }); change(); }
   };
 }

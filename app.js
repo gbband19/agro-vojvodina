@@ -1,6 +1,6 @@
 import { APP } from "./config.js";
 import { T } from "./i18n.js";
-import { GRP, katId, katIme, katArt } from "./kategorije.js";
+import { KAT, katId, katIme } from "./kategorije.js";
 import { S, demo, open } from "./store.js";
 
 window.__splash?.(50);
@@ -33,7 +33,7 @@ const ART = {
   skripte: ['#16351f', `<path fill="none" stroke="#f4d35e" stroke-width="11" d="M122 58 88 90l34 32M198 58l34 32-34 32M174 48l-28 84"/>`],
   ostalo: ['#7fa650', `<path fill="#e0a13a" d="M100 62h120v72H100z"/><path fill="#c9341a" d="M92 46h136v20H92zM152 66h16v68h-16z"/>`]
 };
-const art = k => { const [bg, g] = ART[katArt(k)] || ART.ostalo; return `<svg viewBox="0 0 320 180" aria-hidden="true"><path fill="${bg}" d="M0 0h320v180H0z"/><path fill="#1d5631" d="M0 142h320v38H0z"/>${g}</svg>`; };
+const art = k => { const [bg, g] = ART[katId(k)]; return `<svg viewBox="0 0 320 180" aria-hidden="true"><path fill="${bg}" d="M0 0h320v180H0z"/><path fill="#1d5631" d="M0 142h320v38H0z"/>${g}</svg>`; };
 const picture = (src, k, alt) => okPic(src || '') ? `<img src="${src}" alt="${esc(alt)}">` : art(k);
 
 /* ---------- Popis ---------- */
@@ -41,32 +41,49 @@ function badge(m) {
   if (got[m.id] && got[m.id] !== m.ver) return t.b_upd;
   return !got[m.id] && Date.now() - m.upd < 7 * 864e5 ? t.b_new : '';
 }
-let view = 'list', snap = false;   // snap: odabranu kategoriju dovedi u vidljivi dio reda
-const katName = k => katIme(k, L), grp = k => katId(k).split('/')[0], uKat = (m, k) => !k || katId(m.kat) === k || grp(m.kat) === k;
-const broj = k => (S.mods || []).filter(m => uKat(m, k)).length;
+let view = 'list';
+const katName = k => katIme(k, L);
 function renderList() {
-  const chip = (k, n) => `<button data-k="${k}" aria-pressed="${k === kat || (!!k && !k.includes('/') && !!kat && grp(kat) === k)}">${n}${k && broj(k) ? ` <small>${broj(k)}</small>` : ''}</button>`;
-  const put = (id, h) => { const e = $(id); if (e.dataset.h !== h) { const x = e.scrollLeft; e.innerHTML = h; e.dataset.h = h; e.scrollLeft = x; } };
-  put('kats', `<a href="#kategorije">☰ ${t.cats}</a>` + chip('', t.all) + GRP.map(g => chip(g.id, katName(g.id))).join(''));
-  $('subs').hidden = !kat; const g = kat && GRP.find(x => x.id === grp(kat));
-  if (g) put('subs', g.sub.map(k => chip(k, katName(k))).join(''));
-  if (snap && view === 'list') { snap = false; for (const id of ['kats', 'subs']) { const e = $(id), b = e.querySelector('[aria-pressed=true]'); e.scrollLeft = b ? b.offsetLeft - e.offsetLeft - (e.clientWidth - b.offsetWidth) / 2 : 0; } }
+  const chips = ['', ...KAT.filter(k => k === kat || S.mods?.some(m => katId(m.kat) === k))].map(k => `<button data-k="${k}" aria-pressed="${k === kat}">${k ? katName(k) : t.all}</button>`).join('');
+  if ($('kats').dataset.h !== chips) { const x = $('kats').scrollLeft; $('kats').innerHTML = $('kats').dataset.h = chips; $('kats').scrollLeft = x; }
   $('add').hidden = !(S.upload && !$('v-list').hidden);
   const q = $('q').value.trim().toLowerCase(), by = $('sort').value;
   const all = S.mods || [];
-  const list = all.filter(m => uKat(m, kat) && (!q || `${m.naziv} ${m.autor} ${m.opis} ${katName(m.kat)} ${katName(grp(m.kat))}`.toLowerCase().includes(q)))
+  const list = all.filter(m => (!kat || katId(m.kat) === kat) && (!q || `${m.naziv} ${m.autor} ${m.opis} ${katName(m.kat)}`.toLowerCase().includes(q)))
     .sort((a, b) => by === 'dl' ? b.dl - a.dl : by === 'like' ? b.likes.length - a.likes.length : by === 'az' ? a.naziv.localeCompare(b.naziv, 'hr') : b.upd - a.upd);
   $('count').textContent = S.mods ? t.mods(list.length) : '';
   $('grid').innerHTML = list.map(m => { const b = badge(m); return `<a class="mod" href="#m-${esc(m.id)}"><div class="pic">${picture(m.cover, m.kat, m.naziv)}${b ? `<span class="tag">${b}</span>` : ''}</div><h3>${esc(m.naziv)}</h3><div class="mute">${esc(katName(m.kat))}, v${esc(m.ver)}${m.mb ? `, ${esc(m.mb)} MB` : ''}</div><div class="mute">${t.dls}: ${+m.dl || 0} &nbsp; ♥ ${m.likes.length}</div></a>`; }).join('');
   $('none').hidden = list.length > 0; $('none').textContent = !S.mods ? t.load : !all.length ? t.nomods : q ? t.none : t.nokat;
 }
 
-/* ---------- Sve kategorije ---------- */
-function renderKat() {
-  const b = (k, n, c) => `<button class="${c}" data-k="${k}">${n} <small>${broj(k)}</small></button>`;
-  const open = [...document.querySelectorAll('#v-kat details[open]')].map(e => e.dataset.g), first = !$('kgrid').children.length, wide = matchMedia('(min-width:760px)').matches;
-  $('kgrid').innerHTML = GRP.map(g => `<details data-g="${g.id}" ${(first ? wide : open.includes(g.id)) ? 'open' : ''}><summary>${katName(g.id)} <small>${broj(g.id)}</small></summary><div>${b(g.id, t.all, 'sv')}${g.sub.map(k => b(k, katName(k), '')).join('')}</div></details>`).join('');
+/* ---------- Obavještenja i ideje ---------- */
+let rub = 'obavijesti';   // koja je rubrika otvorena: obavijesti | ideje
+const seen = () => +mem('vidio') || 0;
+function renderTabs() {
+  const novo = view === 'feed' && rub === 'obavijesti' ? 0 : (S.obavijesti || []).filter(o => o.ts > seen() && o.uid !== S.user?.uid).length;
+  const tab = (h, on, n) => `<a href="#${h}" ${on ? 'aria-current="page"' : ''}>${n}</a>`;
+  $('tabs').innerHTML = tab('obavijesti', view === 'feed' && rub === 'obavijesti', t.r_obav + (novo ? ` <small>${novo}</small>` : '')) + tab('', view === 'list', t.r_mod) + tab('ideje', view === 'feed' && rub === 'ideje', t.r_ide);
 }
+function renderFeed() {
+  const ide = rub === 'ideje', all = S[rub];
+  if (!ide && all?.length) mem('vidio', Math.max(seen(), ...all.map(o => o.ts)));
+  $('fd-t').textContent = ide ? t.r_ide : t.r_obav; $('fd-h').textContent = ide ? t.ideh : ''; $('fd-h').hidden = !ide;
+  $('fd-new').hidden = !(ide ? S.member : S.admin); $('fd-sum').textContent = '+ ' + (ide ? t.idenew : t.obavnew);
+  $('fd-list').innerHTML = !all ? `<p class="mute">${t.load1}</p>` : !all.length ? `<p class="mute">${ide ? t.noide : t.noobav}</p>` : [...all].sort((a, b) => (ide ? b.likes.length - a.likes.length : 0) || b.ts - a.ts).map(o => {
+    const on = ide && o.likes.includes(S.user?.uid);
+    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}</div>${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${S.admin || (ide && o.uid === S.user?.uid) ? `<button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
+  }).join('');
+}
+$('fd-list').onclick = run(async e => {
+  const l = e.target.closest('[data-like]'), d = e.target.closest('[data-rm]'), o = S[rub]?.find(x => x.id === (l?.dataset.like || d?.dataset.rm)), r = rub; if (!o) return;
+  if (l) await api.likeIdea(o.id, !o.likes.includes(S.user.uid));
+  if (d && await ask(t.delq(o.naslov))) { await api.delPost(r, o.id); toast(t.pdel); }
+});
+$('fd-f').onsubmit = async e => {
+  e.preventDefault(); const naslov = $('fd-n').value.trim(), text = $('fd-x').value.trim(), b = $('fd-b'); if (!naslov || !api) return;
+  b.disabled = true;
+  try { await api.addPost(rub, { naslov, text }); $('fd-f').reset(); $('fd-new').open = false; toast(t.pok); } catch (x) { fail(x); } finally { b.disabled = false; }
+};
 
 /* ---------- Stranica moda ---------- */
 function renderMod() {
@@ -76,7 +93,7 @@ function renderMod() {
   const list = gal.length ? gal : [m.cover], liked = S.user && m.likes.includes(S.user.uid);
   const key = m.id + list.length + list[0]?.length + m.kat;
   if ($('gal').dataset.key !== key) { $('gal').dataset.key = key; $('gal').innerHTML = list.map(p => `<div class="pic ${list.length > 1 ? 'many' : ''}">${picture(p, m.kat, m.naziv)}</div>`).join(''); }
-  $('d-head').innerHTML = `<h1 id="d-name">${esc(m.naziv)}</h1><div class="mute">${[...new Set([grp(m.kat), katId(m.kat)])].map(k => esc(katName(k))).join(' › ')}</div>`;
+  $('d-head').innerHTML = `<h1 id="d-name">${esc(m.naziv)}</h1><div class="mute">${esc(katName(m.kat))}</div>`;
   $('d-main').innerHTML = `${m.opis ? `<h2>${t.desc}</h2><p class="text">${esc(m.opis)}</p>` : ''}${m.novo ? `<h2>${t.news} (${esc(m.ver)})</h2><p class="text">${esc(m.novo)}</p>` : ''}
     <h2>${t.inst}</h2><ol><li>${t.i1}</li><li>${t.i2}</li><li>${t.i3}</li></ol>`;
   $('d-side').innerHTML = `<div class="acts">${S.member && okLink(link || '') ? `<a class="btn get" id="dl" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${t.dl}${m.mb ? ` (${esc(m.mb)} MB)` : ''}</a>` : S.user ? `<button class="btn get" disabled>${t.dl}</button>` : `<button class="btn get" id="dlin">${t.dllogin}</button>`}
@@ -198,16 +215,17 @@ function texts() {
   $('q').placeholder = t.search; $('q').setAttribute('aria-label', t.search); $('ktext').placeholder = t.comph; $('ktext').setAttribute('aria-label', t.comph); $('sort').setAttribute('aria-label', t.sort);
   const s = $('sort').value || 'new', k = $('f-kat').value;
   $('sort').innerHTML = ['new', 'dl', 'like', 'az'].map(x => `<option value="${x}">${t['s_' + x]}</option>`).join(''); $('sort').value = s;
-  $('f-kat').innerHTML = `<option value="">${t.pickkat}</option>` + GRP.map(g => `<optgroup label="${katName(g.id)}">${g.sub.map(x => `<option value="${x}">${katName(x)}</option>`).join('')}</optgroup>`).join(''); if (k) $('f-kat').value = k;
+  $('f-kat').innerHTML = `<option value="">${t.pickkat}</option>` + KAT.map(x => `<option value="${x}">${katName(x)}</option>`).join(''); if (k) $('f-kat').value = k;
 }
 const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
-  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'kategorije' ? 'kat' : h === 'app' ? 'app' : 'list';
+  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'obavijesti' || h === 'ideje' ? 'feed' : h === 'app' ? 'app' : 'list';
+  if (view === 'feed' && rub !== h) { rub = h; $('fd-f').reset(); $('fd-new').open = false; }
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
   if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; $('ktext').value = ''; }
-  for (const v of ['list', 'mod', 'form', 'me', 'kat', 'app']) $('v-' + v).hidden = v !== view;
+  for (const v of ['list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view;
   if (was !== view || id) scrollTo(0, 0);
   render();
 }
@@ -215,12 +233,12 @@ function render() {
   $('getapp').hidden = instalirana();
   // bez prijave se vide samo ulaz, račun i stranica za preuzimanje aplikacije
   const locked = S.ready && !S.user && !['app', 'me'].includes(view);
-  for (const v of ['list', 'mod', 'form', 'me', 'kat', 'app']) $('v-' + v).hidden = v !== view || locked;
+  for (const v of ['list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view || locked;
   $('v-gate').hidden = !locked;
   if (!S.member) { unsub?.(); unsub = null; gal = []; koms = []; }
   if (S.mods || (S.ready && !S.user) || view === 'app') window.__splashDone?.();
   if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
-  renderMe(); renderList(); if (view === 'kat') renderKat(); if (view === 'app') renderApp();
+  renderMe(); renderList(); $('tabs').hidden = locked || !['list', 'feed'].includes(view); if (view === 'feed') renderFeed(); renderTabs(); if (view === 'app') renderApp();
   if (view === 'mod') {
     if (api && S.member && cur && !unsub) {
       const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });
@@ -236,8 +254,7 @@ function render() {
     if (api && !$('mf').hidden) openForm(id);
   }
 }
-$('kats').onclick = $('subs').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { kat = b.dataset.k === kat && kat.includes('/') ? grp(kat) : b.dataset.k; snap = true; renderList(); } };
-$('kgrid').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; kat = b.dataset.k; location.hash = ''; snap = true; };
+$('kats').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { kat = b.dataset.k; renderList(); } };
 $('q').oninput = $('sort').onchange = renderList;
 addEventListener('hashchange', route);
 texts(); route();
