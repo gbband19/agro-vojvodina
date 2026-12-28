@@ -173,6 +173,22 @@ const theme = h => { if (h) document.documentElement.dataset.theme = h; else del
 theme(mem('theme') ?? 'dark');
 $('p-th').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; mem('theme', b.dataset.h); if (b.dataset.h) theme(b.dataset.h); else delete document.documentElement.dataset.theme; renderMe(); };
 
+/* ---------- Preuzimanje i dijeljenje aplikacije ---------- */
+const APPURL = 'https://gbband19.github.io/agro-vojvodina/#app', instalirana = () => matchMedia('(display-mode:standalone)').matches || !!navigator.standalone;
+function renderApp() {
+  const ima = instalirana(), ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1), k = ios ? 1 : /Android/.test(ua) ? 0 : 2;
+  $('a-state').textContent = ima ? t.hasapp : t.apph; $('a-inst').hidden = ima || !window.__bip;
+  const steps = i => `<h3>${t.how[i][0]}</h3><ol>${t.how[i].slice(1).map(x => `<li>${x}</li>`).join('')}</ol>`;
+  $('a-how').innerHTML = ima ? '' : [k, ...[0, 1, 2].filter(i => i !== k)].map(steps).join('');
+  $('a-url').textContent = APPURL.replace('https://', ''); $('a-url').href = APPURL;
+}
+addEventListener('bip', () => { if (view === 'app') renderApp(); });
+addEventListener('appinstalled', () => { window.__bip = null; toast(t.hasapp); render(); });
+$('a-inst').onclick = async () => { const e = window.__bip; if (!e) return; window.__bip = null; e.prompt(); await e.userChoice; renderApp(); };
+const copyApp = async () => { try { await navigator.clipboard.writeText(APPURL); toast(t.copied); } catch (x) { toast(t.copyfail); } };
+$('a-copy').onclick = copyApp;
+$('a-share').onclick = () => navigator.share ? navigator.share({ title: APP.ime, text: t.sharetxt, url: APPURL }).catch(x => { if (x.name !== 'AbortError') copyApp(); }) : copyApp();
+
 /* ---------- Prikaz i navigacija ---------- */
 function texts() {
   t = T[L]; document.documentElement.lang = L;
@@ -187,18 +203,19 @@ function texts() {
 const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
-  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'kategorije' ? 'kat' : 'list';
+  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'kategorije' ? 'kat' : h === 'app' ? 'app' : 'list';
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
   if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; $('ktext').value = ''; }
-  for (const v of ['list', 'mod', 'form', 'me', 'kat']) $('v-' + v).hidden = v !== view;
+  for (const v of ['list', 'mod', 'form', 'me', 'kat', 'app']) $('v-' + v).hidden = v !== view;
   if (was !== view || id) scrollTo(0, 0);
   render();
 }
 function render() {
+  $('getapp').hidden = instalirana();
   if (S.mods) window.__splashDone?.();
   if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
-  renderMe(); renderList(); if (view === 'kat') renderKat();
+  renderMe(); renderList(); if (view === 'kat') renderKat(); if (view === 'app') renderApp();
   if (view === 'mod') {
     if (api && cur && !unsub) {
       const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });

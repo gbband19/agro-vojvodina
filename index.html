@@ -6,6 +6,10 @@
 <meta name="claude:search" content="Aplikacija za dijeljenje modova za Farming Simulator 25: popis modova s pretragom i kategorijama, stranica svakog moda sa slikama, verzijom, komentarima i gumbom za preuzimanje, te obrazac za objavu. Tamnozelena i krem, s okruglim logom Agro Vojvodina. Mod sharing hub, FS25 mod library.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#22351f">
+<meta name="description" content="Modovi za Farming Simulator 25. Preuzmi aplikaciju i pregledaj sve modove.">
+<meta property="og:type" content="website"><meta property="og:title" content="Agro Vojvodina"><meta property="og:description" content="Modovi za Farming Simulator 25">
+<meta property="og:url" content="https://gbband19.github.io/agro-vojvodina/"><meta property="og:image" content="https://gbband19.github.io/agro-vojvodina/banner.jpg"><meta property="og:image:width" content="1079"><meta property="og:image:height" content="600"><meta name="twitter:card" content="summary_large_image">
+<script>addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__bip=e;dispatchEvent(new Event('bip'))})</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -88,7 +92,7 @@ input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;padding:9p
 <main class="wrap" id="v-list">
   <div class="panel"><div class="bar"><input id="q" type="search"><select id="sort"></select></div>
   <div id="kats" class="kats"></div><div id="subs" class="kats" hidden></div>
-  <div class="mute" id="count" role="status"></div></div>
+  <div class="mute" id="count" role="status"></div><a class="btn line" id="getapp" href="#app" data-t="getapp"></a></div>
   <div id="grid"></div><div class="panel" id="none" hidden></div>
 </main>
 <style>
@@ -153,10 +157,24 @@ dialog{border:0;border-radius:10px;padding:20px;background:var(--bg);color:var(-
   <a class="back" href="#" data-t="back"></a>
   <div class="form"><h2 id="p-name" style="margin-top:4px"></h2><p class="mute" id="p-role"></p>
     <button class="btn" data-login data-t="login" id="p-in"></button><button class="btn line" id="p-out" data-t="logout"></button>
+    <a class="btn" id="p-app" href="#app" data-t="appshare"></a>
     <h2 data-t="lang"></h2><div class="seg" id="p-lang"></div>
     <h2 data-t="theme"></h2><div class="seg" id="p-th"></div>
     <div id="p-users"><h2 data-t="users"></h2><p class="mute" data-t="rolesh"></p><div id="ulist"></div></div>
   </div>
+</div></main>
+<style>
+#getapp,#p-app,#a-qr{display:flex!important;align-items:center;justify-content:center;margin-top:12px}#getapp[hidden]{display:none!important}
+.app{display:grid;gap:8px 40px}@media(min-width:760px){.app{grid-template-columns:1fr 1fr;align-items:start}}
+.app section>.btn{display:block;width:100%;text-align:center;margin-top:10px}.app ol{padding-left:22px;margin:8px 0 14px}.app li{margin:6px 0}.app h3{margin:14px 0 0}
+#qr{display:block;width:min(100%,300px);height:auto;margin:6px auto 12px;border-radius:12px;background:#fff}
+#a-url{display:block;text-align:center;font-weight:700;overflow-wrap:anywhere;color:var(--link)}
+</style>
+<main class="wrap" id="v-app" hidden><div class="panel">
+  <a class="back" href="#" data-t="back"></a>
+  <div class="app"><section><h2 data-t="getapp"></h2><p id="a-state"></p><button class="btn get" id="a-inst" data-t="install" hidden></button><div id="a-how"></div></section>
+  <section><h2 data-t="shareapp"></h2><p class="mute" data-t="qrh"></p><img id="qr" src="qr.png" width="720" height="720" alt="QR"><a id="a-url"></a>
+    <button class="btn" id="a-share" data-t="sharelink"></button><button class="btn line" id="a-copy" data-t="copylink"></button><a class="btn line" id="a-qr" href="agro-vojvodina-qr.jpg" download="Agro-Vojvodina-QR.jpg" data-t="saveqr"></a></section></div>
 </div></main>
 <div id="toast" role="status"></div>
 <dialog id="ask"><p id="askt"></p><div class="end"><button class="btn get" id="askY" data-t="del"></button><button class="btn line" id="askN" data-t="cancel"></button></div></dialog>

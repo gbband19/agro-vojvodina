@@ -1,6 +1,6 @@
 // Jednostavan service worker: aplikacija se otvara i bez interneta (podatke drži Firestore).
-const CACHE = 'agro-vojvodina-v13';
-const FILES = ['./', 'index.html', 'app.js', 'i18n.js', 'kategorije.js', 'store.js', 'splash.js', 'config.js', 'logo.png', 'banner.jpg', 'banner-siroko.jpg', 'pozadina.jpg', 'pozadina-velika.jpg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+const CACHE = 'agro-vojvodina-v14';
+const FILES = ['./', 'index.html', 'app.js', 'i18n.js', 'kategorije.js', 'store.js', 'splash.js', 'config.js', 'logo.png', 'banner.jpg', 'banner-siroko.jpg', 'pozadina.jpg', 'pozadina-velika.jpg', 'qr.png', 'agro-vojvodina-qr.jpg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

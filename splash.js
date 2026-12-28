@@ -5,7 +5,7 @@
     logo = document.getElementById('sLogo'), img = document.getElementById('sImg'), tap = document.getElementById('sTap');
   var CREAM = [251, 250, 244], WHEAT = [244, 211, 94], cur = 0, goal = 30, done = false, started = false;
   var calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
-  var direct = /^#m-/.test(location.hash);          // link na određeni mod: ulazi se bez dodira
+  var direct = /^#(m-|app$)/.test(location.hash);          // link na određeni mod: ulazi se bez dodira
   var lang; try { lang = localStorage.getItem('fsmods-lang'); } catch (e) {}
   lang = lang || (navigator.language || 'hr').slice(0, 2);
   var TAP = { hr: 'Dodirni logo za ulaz', de: 'Tippe auf das Logo', en: 'Tap the logo to enter' };
