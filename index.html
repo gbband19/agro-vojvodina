@@ -50,11 +50,13 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 <script src="splash.js"></script>
 <style>
 body::before{content:"";position:fixed;inset:0;z-index:-2;background:#c98a4b url(pozadina.jpg) 84% 50%/cover no-repeat}
-body::after{content:"";position:fixed;inset:0;z-index:-1;background:light-dark(#fbfaf41a,#0a120cb3)}
-header{position:relative}
-header .ban{display:block;width:100%;height:clamp(200px,55.6vw,460px);object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(#000 82%,#0000);mask-image:linear-gradient(#000 82%,#0000)}
+body::after{content:"";position:fixed;inset:0;z-index:-2;background:light-dark(#fbfaf41a,#0a120cb3)}
+/* slika na vrhu miruje, sadržaj klizi preko nje */
+:root{--bh:clamp(200px,55.6vw,460px)}
+header{position:relative;height:var(--bh)}header>a{display:block;height:100%}
+header .ban{display:block;position:fixed;top:0;left:0;z-index:-1;width:100%;height:var(--bh);object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(#000 82%,#0000);mask-image:linear-gradient(#000 82%,#0000)}
 /* računalo: ista slika produžena u širinu, da se vidi cijela i oštra */
-@media(min-width:760px){body::before{background-image:url(pozadina-velika.jpg)}header .ban{height:max(min(55.6vw,500px),22.4vw);object-position:50% 0;-webkit-mask-image:linear-gradient(#000 88%,#0000);mask-image:linear-gradient(#000 88%,#0000)}}
+@media(min-width:760px){body::before{background-image:url(pozadina-velika.jpg)}:root{--bh:max(min(55.6vw,500px),22.4vw)}header .ban{object-position:50% 0;-webkit-mask-image:linear-gradient(#000 88%,#0000);mask-image:linear-gradient(#000 88%,#0000)}}
 header h1,header p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #me{position:absolute;top:12px;right:14px;width:46px;height:46px;border-radius:50%;border:0;background:#22351f;color:#fbfaf4;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 6px #0005}
 #demo{background:var(--wheat);color:#15201a;font-size:14px;padding:8px 16px;text-align:center}
