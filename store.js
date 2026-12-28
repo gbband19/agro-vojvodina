@@ -1,5 +1,5 @@
 // Podaci: Firebase kad je config.js popunjen, inače proba u memoriji s primjerima.
-import { firebaseConfig } from "./config.js";
+import { firebaseConfig, PUSH_URL } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
@@ -17,6 +17,22 @@ async function openFirebase(change, fail) {
   const list = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
   const mod = id => F.doc(db, 'mods', id), pics = id => F.doc(db, 'slike', id), links = id => F.doc(db, 'linkovi', id), kom = id => F.collection(db, 'mods', id, 'komentari');
   let offs = [], usersOff = null;
+
+  /* Obavijesti na uređaj: Firebase Cloud Messaging, a šalje ih skripta na PUSH_URL */
+  let tok = null, M = null;
+  const msg = async () => { M ??= await import(V + "firebase-messaging.js"); return M.getMessaging(app); };
+  const zovi = async (a, x = {}) => {
+    const r = await fetch(PUSH_URL, { method: 'POST', body: JSON.stringify({ a, id: await auth.currentUser.getIdToken(), tok, ...x }) }), o = await r.json();
+    if (!o.ok) throw new Error(o.e || r.status); return o;
+  };
+  const push = {
+    ok: !!PUSH_URL,
+    async on(l) { const m = await msg(); tok = await M.getToken(m, { serviceWorkerRegistration: await navigator.serviceWorker.ready }); await zovi('prijava', { l }); },
+    async off() { const m = await msg(); tok ??= await M.getToken(m, { serviceWorkerRegistration: await navigator.serviceWorker.ready }); await zovi('odjava').catch(console.error); await M.deleteToken(m); tok = null; },
+    test: () => zovi('proba')
+  };
+  // javlja skripti što je objavljeno; ako ne uspije, objava je svejedno spremljena
+  const javi = (k, d) => { if (PUSH_URL) zovi('novo', { k, d }).catch(console.error); };
 
   // modovi se učitavaju tek kad je korisnik prijavljen i upisan kao član
   const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }), ...['obavijesti', 'izrada', 'ideje'].map(k => F.onSnapshot(F.query(F.collection(db, k), F.orderBy('ts', 'desc'), F.limit(100)), s => { S[k] = list(s); for (const o of S[k]) { const v = o.izm || 0; if (S.picV[o.id] !== undefined && S.picV[o.id] !== v) delete S.pic[o.id]; S.picV[o.id] = v; } change(); }, e => { S[k] ??= []; fail(e); change(); })));
@@ -55,12 +71,13 @@ async function openFirebase(change, fail) {
         throw e;
       }
     },
-    logout: () => U.signOut(auth),
+    push,
+    async logout() { if (tok) await Promise.race([push.off().catch(console.error), new Promise(r => setTimeout(r, 4000))]); return U.signOut(auth); },
     async save(id, { link, ...data }, images) {
       const ref = id ? mod(id) : F.doc(F.collection(db, 'mods')), b = F.writeBatch(db);
       if (id) b.update(ref, data); else b.set(ref, { ...data, uid: S.user.uid, ts: data.upd, dl: 0, likes: [] });
       b.set(pics(ref.id), { list: images }); b.set(links(ref.id), { link });   // link vide samo prijavljeni članovi
-      await b.commit(); return ref.id;
+      await b.commit(); javi('mods', ref.id); return ref.id;
     },
     async del(id) {
       const ks = await F.getDocs(kom(id)), b = F.writeBatch(db);
@@ -79,11 +96,11 @@ async function openFirebase(change, fail) {
     delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
     // slika objave je u zasebnom dokumentu (objaveslike) i učitava se tek kad dođe na zaslon
     // imgs: popis slika (najviše 6, sve zajedno ispod 1 MB)
-    addPost(k, d, imgs) {
+    async addPost(k, d, imgs) {
       const ref = F.doc(F.collection(db, k)), b = F.writeBatch(db);
       b.set(ref, { ...d, slika: imgs.length > 0, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) });
       if (imgs.length) { S.pic[ref.id] = imgs; b.set(F.doc(db, 'objaveslike', ref.id), { list: imgs, uid: S.user.uid }); }
-      return b.commit();
+      await b.commit(); javi(k, ref.id);
     },
     // imgs: undefined = slike ostaju iste, [] = ukloni ih
     async editPost(k, id, d, imgs) {
@@ -118,6 +135,7 @@ function openDemo(change) {
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
   setTimeout(change);
   return {
+    push: { ok: !!window.__probaPush, async on() {}, async off() {}, async test() {} },
     async login() { Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true }); change(); },
     async logout() { Object.assign(S, { user: null, admin: false, upload: false, member: false }); change(); },
     async save(id, data, images) {

@@ -258,6 +258,39 @@ const theme = h => { if (h) document.documentElement.dataset.theme = h; else del
 theme(mem('theme') ?? 'dark');
 $('p-th').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; mem('theme', b.dataset.h); if (b.dataset.h) theme(b.dataset.h); else delete document.documentElement.dataset.theme; renderMe(); };
 
+/* ---------- Obavijesti na uređaj ---------- */
+const mozePush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const jeIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const pushOn = () => mem('push') === '1' && mozePush && Notification.permission === 'granted';
+let pushSync = null, pushRadi = false;
+function renderPush() {
+  const ima = !!api?.push.ok && S.member, on = pushOn(), zab = mozePush && Notification.permission === 'denied', ios = !mozePush && jeIos;
+  $('p-push').hidden = !ima;
+  $('push-t').textContent = on ? t.pu_on : zab ? t.pu_zab : ios ? t.pu_ios : !mozePush ? t.pu_ne : t.pu_h;
+  $('push-b').textContent = on ? t.pu_off : t.pu_uk; $('push-b').hidden = !mozePush || zab; $('push-p').hidden = !on;
+  $('push-b').disabled = $('push-p').disabled = $('pu-da').disabled = pushRadi;
+  $('pushbar').hidden = !ima || on || zab || !mozePush || mem('push') !== null;
+  // kod svakog otvaranja potvrdi uređaj (adresa uređaja ili jezik su se mogli promijeniti)
+  const k = S.user?.uid + L; if (!S.member) pushSync = null;
+  if (ima && on && !pushRadi && pushSync !== k) { pushSync = k; api.push.on(L).catch(console.error); }
+}
+const pushUkljuci = async () => {
+  if (!api || pushRadi) return; pushRadi = true; renderPush();
+  try {
+    const p = await Notification.requestPermission();
+    if (p === 'granted') { await api.push.on(L); pushSync = S.user.uid + L; mem('push', '1'); toast(t.pu_ok); }
+  } catch (e) { fail(e); } finally { pushRadi = false; renderPush(); }
+};
+$('pu-da').onclick = pushUkljuci;
+$('pu-ne').onclick = () => { mem('push', '0'); renderPush(); };
+$('push-b').onclick = async () => {
+  if (!pushOn()) return pushUkljuci();
+  pushRadi = true; mem('push', '0'); renderPush();
+  try { await api.push.off(); toast(t.pu_isk); } catch (e) { console.error(e); } finally { pushRadi = false; renderPush(); }
+};
+$('push-p').onclick = run(async () => { await api.push.test(); toast(t.pu_posl); });
+if (mozePush) navigator.serviceWorker.addEventListener('message', e => { if (typeof e.data?.h === 'string') location.hash = e.data.h; });
+
 /* ---------- Preuzimanje i dijeljenje aplikacije ---------- */
 const APPURL = 'https://gbband19.github.io/agro-vojvodina/#app', instalirana = () => matchMedia('(display-mode:standalone)').matches || !!navigator.standalone;
 function renderApp() {
@@ -311,7 +344,7 @@ function render() {
   if (!S.member) { unsub?.(); unsub = null; gal = []; koms = []; }
   if (S.mods || (S.ready && !S.user) || view === 'app') window.__splashDone?.();
   if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
-  renderMe(); renderList(); if (view === 'feed') renderFeed(); renderHome(); if (view === 'app') renderApp();
+  renderMe(); renderPush(); renderList(); if (view === 'feed') renderFeed(); renderHome(); if (view === 'app') renderApp();
   if (view === 'mod') {
     if (api && S.member && cur && !unsub) {
       const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });

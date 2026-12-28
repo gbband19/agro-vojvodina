@@ -9,3 +9,5 @@ export const firebaseConfig = {
   messagingSenderId: "810036248297",
   appId: "1:810036248297:web:12f1b324b6fb668bd3fa78"
 };
+// Adresa skripte koja šalje obavijesti na uređaje (prazno = obavijesti su isključene)
+export const PUSH_URL = "";

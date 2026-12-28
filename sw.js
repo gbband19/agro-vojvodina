@@ -1,6 +1,6 @@
 // Jednostavan service worker: aplikacija se otvara i bez interneta (podatke drži Firestore).
-const CACHE = 'agro-vojvodina-v27';
-const FILES = ['./', 'index.html', 'app.js', 'i18n.js', 'kategorije.js', 'store.js', 'splash.js', 'config.js', 'logo.png', 'banner.jpg', 'banner-siroko.jpg', 'pozadina.jpg', 'pozadina-velika.jpg', 'qr.png', 'agro-vojvodina-qr.jpg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
+const CACHE = 'agro-vojvodina-v28';
+const FILES = ['./', 'index.html', 'app.js', 'i18n.js', 'kategorije.js', 'store.js', 'splash.js', 'config.js', 'logo.png', 'banner.jpg', 'banner-siroko.jpg', 'pozadina.jpg', 'pozadina-velika.jpg', 'qr.png', 'agro-vojvodina-qr.jpg', 'icon-192.png', 'icon-512.png', 'znak.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
@@ -16,4 +16,18 @@ self.addEventListener('fetch', e => {
     fetch(e.request.mode === 'navigate' ? e.request.url : e.request, { cache: 'no-cache' }).then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
       .catch(() => caches.match(e.request).then(r => r || caches.match('index.html')))
   );
+});
+
+// Obavijest stiže i kad je aplikacija zatvorena
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json().data || {}; } catch (x) {}
+  e.waitUntil(self.registration.showNotification(d.t || 'Agro Vojvodina', { body: d.b || '', icon: 'icon-192.png', badge: 'znak.png', tag: d.g || 'novo', data: { h: d.h || '' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close(); const h = e.notification.data?.h || '';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => {
+    const c = l.find(x => x.url.startsWith(self.registration.scope));
+    if (!c) return self.clients.openWindow('./#' + h);
+    c.postMessage({ h }); return c.focus();
+  }));
 });
