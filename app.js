@@ -76,18 +76,31 @@ function renderFeed() {
   $('fd-new').hidden = !(ide ? S.member : S.admin); $('fd-sum').textContent = '+ ' + (ide ? t.idenew : t.obavnew);
   $('fd-list').innerHTML = !all ? `<p class="mute">${t.load1}</p>` : !all.length ? `<p class="mute">${ide ? t.noide : t.noobav}</p>` : [...all].sort((a, b) => (ide ? b.likes.length - a.likes.length : 0) || b.ts - a.ts).map(o => {
     const on = ide && o.likes.includes(S.user?.uid);
-    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}</div>${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${S.admin || (ide && o.uid === S.user?.uid) ? `<button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
+    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}</div>${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika && S.pic[o.id] !== '' ? `<div class="pp" data-p="${esc(o.id)}">${okPic(S.pic[o.id] || '') ? `<img src="${S.pic[o.id]}" alt="${esc(o.naslov)}">` : ''}</div>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${S.admin || (ide && o.uid === S.user?.uid) ? `<button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
   }).join('');
+  ppo.disconnect(); $('fd-list').querySelectorAll('.pp:empty').forEach(e => ppo.observe(e));
 }
+const ppo = new IntersectionObserver(es => es.filter(x => x.isIntersecting).forEach(async x => {
+  const e = x.target, id = e.dataset.p; ppo.unobserve(e); if (!api) return;
+  try { S.pic[id] = await api.postPic(id); if (view === 'feed') renderFeed(); } catch (err) { console.error(err); e.remove(); }
+}), { rootMargin: '400px' });
 $('fd-list').onclick = run(async e => {
   const l = e.target.closest('[data-like]'), d = e.target.closest('[data-rm]'), o = S[rub]?.find(x => x.id === (l?.dataset.like || d?.dataset.rm)), r = rub; if (!o) return;
   if (l) await api.likeIdea(o.id, !o.likes.includes(S.user.uid));
   if (d && await ask(t.delq(o.naslov))) { await api.delPost(r, o.id); toast(t.pdel); }
 });
+let fdPic = '';
+const setFdPic = p => { fdPic = p; $('fd-prev').innerHTML = p ? `<div class="pic"><img src="${p}" alt=""><button type="button" aria-label="${t.rm}">×</button></div>` : ''; $('fd-add').hidden = !!p; if (!p) $('fd-p').value = ''; };
+const clearFd = () => { $('fd-f').reset(); $('fd-new').open = false; setFdPic(''); };
+$('fd-prev').onclick = e => { if (e.target.closest('button')) setFdPic(''); };
+$('fd-p').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); $('fd-b').disabled = true;
+  try { setFdPic(await shrink(u, 1280, 220000)); } catch (x) { setFdPic(''); toast(t.badpic); } finally { URL.revokeObjectURL(u); $('fd-b').disabled = false; }
+};
 $('fd-f').onsubmit = async e => {
   e.preventDefault(); const naslov = $('fd-n').value.trim(), text = $('fd-x').value.trim(), b = $('fd-b'); if (!naslov || !api) return;
   b.disabled = true;
-  try { await api.addPost(rub, { naslov, text }); $('fd-f').reset(); $('fd-new').open = false; toast(t.pok); } catch (x) { fail(x); } finally { b.disabled = false; }
+  try { await api.addPost(rub, { naslov, text }, fdPic); clearFd(); toast(t.pok); } catch (x) { fail(x); } finally { b.disabled = false; }
 };
 
 /* ---------- Stranica moda ---------- */
@@ -226,7 +239,7 @@ const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
   view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'obavijesti' || h === 'ideje' ? 'feed' : h === 'app' ? 'app' : h === 'modovi' ? 'list' : 'home';
-  if (view === 'feed' && rub !== h) { rub = h; $('fd-f').reset(); $('fd-new').open = false; }
+  if (view === 'feed' && rub !== h) { rub = h; clearFd(); }
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
   if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; $('ktext').value = ''; }

@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { ready: false, mods: null, obavijesti: null, ideje: null, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
+export const S = { ready: false, mods: null, obavijesti: null, ideje: null, pic: {}, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -76,8 +76,15 @@ async function openFirebase(change, fail) {
     comments: (id, cb) => F.onSnapshot(kom(id), s => cb(list(s)), fail),
     comment: (id, text) => F.addDoc(kom(id), { uid: S.user.uid, ime: S.user.ime.slice(0, 80), text, ts: Date.now() }),
     delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
-    addPost: (k, d) => F.addDoc(F.collection(db, k), { ...d, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) }),
-    delPost: (k, id) => F.deleteDoc(F.doc(db, k, id)),
+    // slika objave je u zasebnom dokumentu (objaveslike) i učitava se tek kad dođe na zaslon
+    addPost(k, d, img) {
+      const ref = F.doc(F.collection(db, k)), b = F.writeBatch(db);
+      b.set(ref, { ...d, slika: !!img, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) });
+      if (img) { S.pic[ref.id] = img; b.set(F.doc(db, 'objaveslike', ref.id), { img, uid: S.user.uid }); }
+      return b.commit();
+    },
+    postPic: async id => (await F.getDoc(F.doc(db, 'objaveslike', id))).data()?.img || '',
+    delPost(k, id) { const b = F.writeBatch(db); if (S[k].find(x => x.id === id)?.slika) b.delete(F.doc(db, 'objaveslike', id)); b.delete(F.doc(db, k, id)); return b.commit(); },
     likeIdea: (id, on) => F.updateDoc(F.doc(db, 'ideje', id), { likes: on ? F.arrayUnion(S.user.uid) : F.arrayRemove(S.user.uid) }),
     setRole: (uid, role) => F.updateDoc(F.doc(db, 'korisnici', uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' })
   };
@@ -114,7 +121,8 @@ function openDemo(change) {
     comments(id, cb) { watch = { id, cb }; ping(id); return () => { watch = null; }; },
     async comment(id, text) { (kom[id] ??= []).push({ id: 'k' + Date.now(), uid: 'me', ime: S.user.ime, text, ts: Date.now() }); ping(id); },
     async delComment(id, k) { kom[id] = kom[id].filter(x => x.id !== k); ping(id); },
-    async addPost(k, d) { S[k] = [{ ...d, id: 'p' + Date.now(), uid: 'me', ime: S.user.ime, ts: Date.now(), likes: [] }, ...S[k]]; change(); },
+    async addPost(k, d, img) { const id = 'p' + Date.now(); if (img) S.pic[id] = img; S[k] = [{ ...d, slika: !!img, id, uid: 'me', ime: S.user.ime, ts: Date.now(), likes: [] }, ...S[k]]; change(); },
+    postPic: async id => S.pic[id] || '',
     async delPost(k, id) { S[k] = S[k].filter(x => x.id !== id); change(); },
     async likeIdea(id, on) { const o = S.ideje.find(x => x.id === id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },
     async setRole(uid, role) { Object.assign(S.users.find(u => u.id === uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' }); change(); }
