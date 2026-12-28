@@ -240,6 +240,8 @@ function render() {
   const locked = S.ready && !S.user && !['app', 'me'].includes(view);
   for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view || locked;
   $('v-gate').hidden = !locked;
+  const ed = location.hash.startsWith('#uredi-') ? 'm-' + location.hash.slice(7) : 'modovi';
+  $('bk').hidden = locked || view === 'home'; $('bk').href = '#' + (view === 'form' ? ed : view === 'mod' ? 'modovi' : ''); $('bk').setAttribute('aria-label', t.nazad);
   if (!S.member) { unsub?.(); unsub = null; gal = []; koms = []; }
   if (S.mods || (S.ready && !S.user) || view === 'app') window.__splashDone?.();
   if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
