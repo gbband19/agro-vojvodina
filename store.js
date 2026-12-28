@@ -78,21 +78,22 @@ async function openFirebase(change, fail) {
     editComment: (id, k, text) => F.updateDoc(F.doc(db, 'mods', id, 'komentari', k), { text, izm: Date.now() }),
     delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
     // slika objave je u zasebnom dokumentu (objaveslike) i učitava se tek kad dođe na zaslon
-    addPost(k, d, img) {
+    // imgs: popis slika (najviše 6, sve zajedno ispod 1 MB)
+    addPost(k, d, imgs) {
       const ref = F.doc(F.collection(db, k)), b = F.writeBatch(db);
-      b.set(ref, { ...d, slika: !!img, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) });
-      if (img) { S.pic[ref.id] = img; b.set(F.doc(db, 'objaveslike', ref.id), { img, uid: S.user.uid }); }
+      b.set(ref, { ...d, slika: imgs.length > 0, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) });
+      if (imgs.length) { S.pic[ref.id] = imgs; b.set(F.doc(db, 'objaveslike', ref.id), { list: imgs, uid: S.user.uid }); }
       return b.commit();
     },
-    // img: undefined = slika ostaje ista, '' = ukloni je, inače nova slika
-    async editPost(k, id, d, img) {
+    // imgs: undefined = slike ostaju iste, [] = ukloni ih
+    async editPost(k, id, d, imgs) {
       const o = S[k].find(x => x.id === id), b = F.writeBatch(db), izm = Date.now(), old = S.pic[id], pic = F.doc(db, 'objaveslike', id);
-      b.update(F.doc(db, k, id), { ...d, izm, slika: img === undefined ? !!o.slika : !!img });
-      if (img) { b.set(pic, { img, uid: o.uid }); S.pic[id] = img; } else if (img === '' && o.slika) { b.delete(pic); delete S.pic[id]; }
+      b.update(F.doc(db, k, id), { ...d, izm, slika: imgs ? imgs.length > 0 : !!o.slika });
+      if (imgs?.length) { b.set(pic, { list: imgs, uid: o.uid }); S.pic[id] = imgs; } else if (imgs && o.slika) { b.delete(pic); delete S.pic[id]; }
       S.picV[id] = izm;
       try { await b.commit(); } catch (e) { if (old === undefined) delete S.pic[id]; else S.pic[id] = old; throw e; }
     },
-    postPic: async id => (await F.getDoc(F.doc(db, 'objaveslike', id))).data()?.img || '',
+    postPic: async id => { const x = (await F.getDoc(F.doc(db, 'objaveslike', id))).data(); return x?.list || (x?.img ? [x.img] : []); },
     delPost(k, id) { const b = F.writeBatch(db); if (S[k].find(x => x.id === id)?.slika) b.delete(F.doc(db, 'objaveslike', id)); b.delete(F.doc(db, k, id)); return b.commit(); },
     likeIdea: (id, on) => F.updateDoc(F.doc(db, 'ideje', id), { likes: on ? F.arrayUnion(S.user.uid) : F.arrayRemove(S.user.uid) }),
     setRole: (uid, role) => F.updateDoc(F.doc(db, 'korisnici', uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' })
@@ -132,9 +133,9 @@ function openDemo(change) {
     async comment(id, text) { (kom[id] ??= []).push({ id: 'k' + Date.now(), uid: 'me', ime: S.user.ime, text, ts: Date.now() }); ping(id); },
     async editComment(id, k, text) { Object.assign(kom[id].find(x => x.id === k), { text, izm: Date.now() }); ping(id); },
     async delComment(id, k) { kom[id] = kom[id].filter(x => x.id !== k); ping(id); },
-    async addPost(k, d, img) { const id = 'p' + Date.now(); if (img) S.pic[id] = img; S[k] = [{ ...d, slika: !!img, id, uid: 'me', ime: S.user.ime, ts: Date.now(), likes: [] }, ...S[k]]; change(); },
-    async editPost(k, id, d, img) { const o = S[k].find(x => x.id === id); if (img !== undefined) S.pic[id] = img; Object.assign(o, d, { izm: Date.now(), slika: img === undefined ? !!o.slika : !!img }); change(); },
-    postPic: async id => S.pic[id] || '',
+    async addPost(k, d, imgs) { const id = 'p' + Date.now(); if (imgs.length) S.pic[id] = imgs; S[k] = [{ ...d, slika: imgs.length > 0, id, uid: 'me', ime: S.user.ime, ts: Date.now(), likes: [] }, ...S[k]]; change(); },
+    async editPost(k, id, d, imgs) { const o = S[k].find(x => x.id === id); if (imgs) S.pic[id] = imgs; Object.assign(o, d, { izm: Date.now(), slika: imgs ? imgs.length > 0 : !!o.slika }); change(); },
+    postPic: async id => S.pic[id] || [],
     async delPost(k, id) { S[k] = S[k].filter(x => x.id !== id); change(); },
     async likeIdea(id, on) { const o = S.ideje.find(x => x.id === id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },
     async setRole(uid, role) { Object.assign(S.users.find(u => u.id === uid), { upload: role !== 'korisnik', vlasnik: role === 'vlasnik' }); change(); }

@@ -71,49 +71,71 @@ function renderHome() {
   const red = (h, n, sub, br) => `<a data-r href="#${h}"><span class="ri"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${RUB[h]}</svg></span><span><b>${n}${br ? `<small>${br}</small>` : ''}</b><span class="mute">${sub}</span></span><svg class="rs" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>`;
   $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('izrada', t.r_izr, !S.izrada ? t.load1 : S.izrada.length ? S.izrada.map(x => esc(x.naslov) + (x.posto ? ` (${+x.posto} %)` : '')).slice(0, 3).join(', ') : t.noizr) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
 }
+// jedna slika se vidi cijela; više njih se lista prstom ili strelicama
+function slikeObjave(o) {
+  const l = S.pic[o.id], id = esc(o.id); if (!l) return `<div class="pp" data-p="${id}"></div>`; if (!l.length) return '';
+  const im = l.map((p, i) => `<img src="${p}" alt="${esc(o.naslov)}${l.length > 1 ? ` ${i + 1}/${l.length}` : ''}">`).join('');
+  return l.length === 1 ? `<div class="pp" data-p="${id}">${im}</div>` : `<div class="pp pm" data-p="${id}"><div class="ps" tabindex="0">${im}</div><button type="button" data-go="-1" aria-label="${t.prev}">‹</button><button type="button" data-go="1" aria-label="${t.next}">›</button><span class="pn">1 / ${l.length}</span></div>`;
+}
+const listaj = e => { const w = e.parentElement, n = e.children.length, i = Math.round(e.scrollLeft / e.clientWidth); w.querySelector('.pn').textContent = `${i + 1} / ${n}`; w.querySelector('[data-go="-1"]').disabled = !i; w.querySelector('[data-go="1"]').disabled = i === n - 1; };
 function renderFeed() {
+  const gdje = Object.fromEntries([...$('fd-list').querySelectorAll('.ps')].map(e => [e.parentElement.dataset.p, e.scrollLeft]));
   const ide = rub === 'ideje', izr = rub === 'izrada', all = S[rub];
   if (rub === 'obavijesti' && all?.length) mem('vidio', Math.max(seen(), ...all.map(o => o.ts)));
   $('fd-t').textContent = ide ? t.r_ide : izr ? t.r_izr : t.r_obav; $('fd-h').textContent = ide ? t.ideh : ''; $('fd-h').hidden = !ide;
   $('fd-new').hidden = !(ide ? S.member : S.admin || (izr && S.upload)); $('fd-sum').textContent = fdEdit ? t.edit : '+ ' + (ide ? t.idenew : izr ? t.izrnew : t.obavnew);
-  $('fd-b').textContent = fdEdit ? t.saveed : t.save; $('fd-c').hidden = !fdEdit; $('fd-pr').hidden = !izr; showPosto();
+  $('fd-b').textContent = fdEdit ? t.saveed : t.save; $('fd-c').hidden = !fdEdit; $('fd-pr').hidden = !izr; showPosto(); fdAdd();
   $('fd-list').innerHTML = !all ? `<p class="mute">${t.load1}</p>` : !all.length ? `<p class="mute">${ide ? t.noide : izr ? t.noizr : t.noobav}</p>` : [...all].sort((a, b) => (ide ? b.likes.length - a.likes.length : 0) || b.ts - a.ts).map(o => {
     const on = ide && o.likes.includes(S.user?.uid), pr = Math.max(0, Math.min(100, +o.posto || 0)), moze = S.admin || ((ide || (izr && S.upload)) && o.uid === S.user?.uid);
-    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}${o.izm ? `, ${t.edited}` : ''}</div>${izr && o.posto !== undefined ? `<div class="posto"><div role="progressbar" aria-valuenow="${pr}" aria-valuemin="0" aria-valuemax="100" aria-label="${t.done}"><i style="width:${pr}%"></i></div><b>${pr} %</b></div>` : ''}${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika && S.pic[o.id] !== '' ? `<div class="pp" data-p="${esc(o.id)}">${okPic(S.pic[o.id] || '') ? `<img src="${S.pic[o.id]}" alt="${esc(o.naslov)}">` : ''}</div>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${moze ? `<button class="btn line" data-ed="${esc(o.id)}">${t.edit}</button><button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
+    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}${o.izm ? `, ${t.edited}` : ''}</div>${izr && o.posto !== undefined ? `<div class="posto"><div role="progressbar" aria-valuenow="${pr}" aria-valuemin="0" aria-valuemax="100" aria-label="${t.done}"><i style="width:${pr}%"></i></div><b>${pr} %</b></div>` : ''}${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika ? slikeObjave(o) : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${moze ? `<button class="btn line" data-ed="${esc(o.id)}">${t.edit}</button><button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
   }).join('');
+  $('fd-list').querySelectorAll('.ps').forEach(e => { e.scrollLeft = gdje[e.parentElement.dataset.p] || 0; e.onscroll = () => listaj(e); listaj(e); });
   ppo.disconnect(); $('fd-list').querySelectorAll('.pp:empty').forEach(e => ppo.observe(e));
 }
 const ppo = new IntersectionObserver(es => es.filter(x => x.isIntersecting).forEach(async x => {
   const e = x.target, id = e.dataset.p; ppo.unobserve(e); if (!api) return;
-  try { S.pic[id] = await api.postPic(id); if (view === 'feed') renderFeed(); } catch (err) { console.error(err); e.remove(); }
+  try { S.pic[id] = (await api.postPic(id)).filter(okPic); if (view === 'feed') renderFeed(); } catch (err) { console.error(err); e.remove(); }
 }), { rootMargin: '400px' });
 $('fd-list').onclick = run(async e => {
+  const go = e.target.closest('[data-go]'); if (go) { const p = go.parentElement.querySelector('.ps'); return p.scrollBy({ left: go.dataset.go * p.clientWidth, behavior: 'smooth' }); }
   const l = e.target.closest('[data-like]'), d = e.target.closest('[data-rm]'), u = e.target.closest('[data-ed]'), o = S[rub]?.find(x => x.id === (l?.dataset.like || d?.dataset.rm || u?.dataset.ed)), r = rub; if (!o) return;
   if (u) return editPost(o);
   if (l) await api.likeIdea(o.id, !o.likes.includes(S.user.uid));
   if (d && await ask(t.delq(o.naslov))) { await api.delPost(r, o.id); if (fdEdit?.id === o.id) clearFd(); toast(t.pdel); }
 });
 // uređivanje objave: ista forma, popunjena onim što je već objavljeno
-let fdPic = '', fdEdit = null;
+let fdPic = [], fdEdit = null;
+const fdMax = () => rub === 'izrada' ? 6 : 1;
 const showPosto = () => $('fd-pl').textContent = `${t.done}: ${$('fd-pv').value} %`;
 $('fd-pv').oninput = showPosto;
 async function editPost(o) {
-  clearFd(); const my = fdEdit = { id: o.id, pic: '' };
+  clearFd(); const my = fdEdit = { id: o.id, pic: [] };
   $('fd-n').value = o.naslov; $('fd-x').value = o.text; $('fd-pv').value = o.posto ?? 0; $('fd-new').open = true; renderFeed();
   $('fd-new').scrollIntoView({ block: 'start', behavior: 'smooth' }); $('fd-n').focus({ preventScroll: true });
   if (!o.slika) return;
   $('fd-b').disabled = true;
-  try { const p = okPic(S.pic[o.id] || '') ? S.pic[o.id] : await api.postPic(o.id); if (fdEdit === my && okPic(p)) { my.pic = p; setFdPic(p); } }
+  try { const p = (S.pic[o.id] || await api.postPic(o.id)).filter(okPic); if (fdEdit === my) { my.pic = p; setFdPic(p); } }
   catch (x) { if (fdEdit === my) clearFd(); throw x; } finally { $('fd-b').disabled = false; }
 }
-const setFdPic = p => { fdPic = p; $('fd-prev').innerHTML = p ? `<div class="pic"><img src="${p}" alt=""><button type="button" aria-label="${t.rm}">×</button></div>` : ''; $('fd-add').hidden = !!p; if (!p) $('fd-p').value = ''; };
-const clearFd = () => { fdEdit = null; $('fd-f').reset(); $('fd-new').open = false; setFdPic(''); if (view === 'feed') renderFeed(); };
+const setFdPic = p => {
+  fdPic = p; $('fd-prev').className = p.length > 1 ? 'vise' : '';
+  $('fd-prev').innerHTML = p.map((x, i) => `<div class="pic"><img src="${x}" alt=""><button type="button" data-i="${i}" aria-label="${t.rm}">×</button></div>`).join('');
+  $('fd-p').value = ''; fdAdd();
+};
+function fdAdd() { const n = fdPic.length, max = fdMax(); $('fd-add').hidden = n >= max; $('fd-add').textContent = max > 1 ? `${t.p_pics} (${n}/${max})` : t.p_pic; $('fd-p').multiple = max > 1; }
+const clearFd = () => { fdEdit = null; $('fd-f').reset(); $('fd-new').open = false; setFdPic([]); if (view === 'feed') renderFeed(); };
 $('fd-c').onclick = clearFd;
 $('fd-new').ontoggle = () => { if (!$('fd-new').open && fdEdit) clearFd(); };
-$('fd-prev').onclick = e => { if (e.target.closest('button')) setFdPic(''); };
+$('fd-prev').onclick = e => { const b = e.target.closest('[data-i]'); if (b) setFdPic(fdPic.filter((_, i) => i !== +b.dataset.i)); };
 $('fd-p').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); $('fd-b').disabled = true;
-  try { setFdPic(await shrink(u, 1280, 220000)); } catch (x) { setFdPic(''); toast(t.badpic); } finally { URL.revokeObjectURL(u); $('fd-b').disabled = false; }
+  const max = fdMax(), f = [...e.target.files], my = fdEdit, r = rub; if (!f.length) return;
+  if (f.length > max - fdPic.length) toast(t.maxpic(max));
+  $('fd-b').disabled = true;
+  for (const x of f.slice(0, max - fdPic.length)) {
+    const u = URL.createObjectURL(x);
+    try { const p = await shrink(u, 1280, max > 1 ? 150000 : 220000); if (fdEdit !== my || rub !== r) break; setFdPic([...fdPic, p]); } catch (err) { toast(t.badpic); } finally { URL.revokeObjectURL(u); }
+  }
+  $('fd-p').value = ''; $('fd-b').disabled = false;
 };
 $('fd-f').onsubmit = async e => {
   e.preventDefault(); const naslov = $('fd-n').value.trim(), text = $('fd-x').value.trim(), b = $('fd-b'); if (!naslov || !api) return;
