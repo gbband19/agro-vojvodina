@@ -136,7 +136,7 @@ $('mf').onsubmit = async e => {
 /* ---------- Račun ---------- */
 function renderMe() {
   $('me').textContent = S.user ? S.user.ime.trim()[0]?.toUpperCase() || '?' : '☰'; $('me').setAttribute('aria-label', t.profile);
-  $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.user && S.adminUid === S.user.uid ? t.admin : S.owner ? t.owner : S.upload ? t.upl : '';
+  $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.user && S.adminUid === S.user.uid ? t.admin : S.owner ? t.owner : S.upload ? t.upl : S.user ? t.member : '';
   $('p-in').hidden = !!S.user; $('p-out').hidden = !S.user; $('p-users').hidden = !S.admin;
   $('p-lang').innerHTML = [['hr', 'Hrvatski'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
   $('p-th').innerHTML = ['', 'light', 'dark'].map((k, i) => `<button data-h="${k}" aria-pressed="${k === (mem('theme') || '')}">${t.th[i]}</button>`).join('');
