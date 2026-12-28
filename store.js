@@ -82,11 +82,11 @@ function openDemo(change) {
   const pic = {}, kom = { d1: [{ id: 'k1', uid: 'x', ime: 'Primjer', text: 'Ovako izgleda komentar.', ts: now - day }] };
   const m = (id, naziv, kat, ver, mb, d, opis, novo) => ({ id, naziv, kat, ver, mb, opis, novo, autor: "Agro Vojvodina", mp: true, link, cover: '', uid: 'me', ts: now - d * day - 9 * day, upd: now - d * day, dl: 0, likes: [] });
   S.mods = [
-    m('d1', 'Balkan Pack', 'palete', '2.0.0.0', 180, 1, 'Vreće, palete i kanisteri domaćih marki. Marka, kultura i količina biraju se u trgovini.', 'Primjer: ovdje piše što je novo u verziji.'),
-    m('d2', 'Torpedo 7506', 'traktori', '1.0.0.0', 95, 3, 'Primjer opisa moda.', ''),
-    m('d3', 'Agromehanika Kranj 600 l', 'prikljucci', '1.1.0.0', 42, 8, 'Primjer opisa moda.', ''),
-    m('d4', 'FAP 1620', 'kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
-    m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
+    m('d1', 'Balkan Pack', 'razno/palete', '2.0.0.0', 180, 1, 'Vreće, palete i kanisteri domaćih marki. Marka, kultura i količina biraju se u trgovini.', 'Primjer: ovdje piše što je novo u verziji.'),
+    m('d2', 'Torpedo 7506', 'traktori/srednji', '1.0.0.0', 95, 3, 'Primjer opisa moda.', ''),
+    m('d3', 'Agromehanika Kranj 600 l', 'gnojidba/prskalice', '1.1.0.0', 42, 8, 'Primjer opisa moda.', ''),
+    m('d4', 'FAP 1620', 'vozila/kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
+    m('d5', 'Zetor 5245', 'traktori/mali', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
   Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);

@@ -71,9 +71,11 @@ header h1,header p{position:absolute;width:1px;height:1px;overflow:hidden;clip-p
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;padding:9px 12px;border:2px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
 .bar select{width:auto;max-width:44vw}
-#kats{display:flex;gap:6px;overflow-x:auto;margin:10px -14px 4px;padding:4px 14px;scrollbar-width:none}
-#kats button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--soft);font-weight:600}
-#kats button[aria-pressed=true]{background:var(--wheat);color:#15201a}
+[hidden]{display:none!important}.kats{display:flex;gap:6px;overflow-x:auto;margin:10px -14px 4px;padding:4px 14px;scrollbar-width:none}
+#subs{margin-top:0}.kats a{color:inherit;text-decoration:none;display:flex;align-items:center;border:2px solid var(--line)!important}.kats small,#kgrid small{color:var(--mute);font-weight:500}.kats [aria-pressed=true] small{color:inherit}
+@media(min-width:760px){.kats{flex-wrap:wrap}}
+.kats button,.kats a{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--soft);font-weight:600}
+.kats button[aria-pressed=true]{background:var(--wheat);color:#15201a}
 #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px;margin-top:14px}
 .mod{color:inherit;text-decoration:none;display:block;background:var(--bg);border-radius:12px;padding-bottom:12px;overflow:hidden}.mod>:not(.pic){padding-inline:14px}.mod .pic{border-radius:0}
 .pic{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;background:var(--green)}
@@ -85,10 +87,16 @@ input:not([type=checkbox]),select,textarea{width:100%;min-height:46px;padding:9p
 </style>
 <main class="wrap" id="v-list">
   <div class="panel"><div class="bar"><input id="q" type="search"><select id="sort"></select></div>
-  <div id="kats"></div>
+  <div id="kats" class="kats"></div><div id="subs" class="kats" hidden></div>
   <div class="mute" id="count" role="status"></div></div>
   <div id="grid"></div><div class="panel" id="none" hidden></div>
 </main>
+<style>
+#kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:0 28px;align-items:start}
+#kgrid details{border-top:1px solid var(--line)}#kgrid summary{font-weight:700;font-size:19px;min-height:52px;padding:12px 0;cursor:pointer}
+#kgrid div{display:grid;padding:0 0 12px 18px}#kgrid button{min-height:44px;border:0;background:none;color:inherit;text-align:left;font-weight:500;padding:4px 0;cursor:pointer}#kgrid button:hover{text-decoration:underline}
+</style>
+<main class="wrap" id="v-kat" hidden><div class="panel"><a class="back" href="#" data-t="back"></a><h2 data-t="cats"></h2><div id="kgrid"></div></div></main>
 <a class="btn" id="add" href="#novi" hidden></a>
 
 <style>
@@ -132,7 +140,7 @@ dialog{border:0;border-radius:10px;padding:20px;background:var(--bg);color:var(-
     <h2 id="f-title" style="margin-top:4px"></h2>
     <label for="f-name" data-t="f_name"></label><input id="f-name" required maxlength="80">
     <label for="f-link" data-t="f_link"></label><input id="f-link" type="url" required maxlength="1000" placeholder="https://"><div class="mute" data-t="f_linkh"></div>
-    <div class="pair"><div><label for="f-kat" data-t="f_kat"></label><select id="f-kat"></select></div><div><label for="f-ver" data-t="f_ver"></label><input id="f-ver" required maxlength="20"></div>
+    <div class="pair"><div><label for="f-kat" data-t="f_kat"></label><select id="f-kat" required></select></div><div><label for="f-ver" data-t="f_ver"></label><input id="f-ver" required maxlength="20"></div>
     <div><label for="f-mb" data-t="f_mb"></label><input id="f-mb" type="number" min="0" step="0.1" inputmode="decimal"></div><div><label for="f-autor" data-t="f_autor"></label><input id="f-autor" maxlength="120"></div></div>
     <label class="chk"><input type="checkbox" id="f-mp"><span data-t="f_mp"></span></label>
     <label for="f-desc" data-t="f_desc"></label><textarea id="f-desc" rows="6" maxlength="5000"></textarea>
