@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { ready: false, mods: null, obavijesti: null, izrada: null, ideje: null, pic: {}, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
+export const S = { ready: false, mods: null, obavijesti: null, izrada: null, ideje: null, pic: {}, picV: {}, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -19,7 +19,7 @@ async function openFirebase(change, fail) {
   let offs = [], usersOff = null;
 
   // modovi se učitavaju tek kad je korisnik prijavljen i upisan kao član
-  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }), ...['obavijesti', 'izrada', 'ideje'].map(k => F.onSnapshot(F.query(F.collection(db, k), F.orderBy('ts', 'desc'), F.limit(100)), s => { S[k] = list(s); change(); }, e => { S[k] ??= []; fail(e); change(); })));
+  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }), ...['obavijesti', 'izrada', 'ideje'].map(k => F.onSnapshot(F.query(F.collection(db, k), F.orderBy('ts', 'desc'), F.limit(100)), s => { S[k] = list(s); for (const o of S[k]) { const v = o.izm || 0; if (S.picV[o.id] !== undefined && S.picV[o.id] !== v) delete S.pic[o.id]; S.picV[o.id] = v; } change(); }, e => { S[k] ??= []; fail(e); change(); })));
 
   U.onAuthStateChanged(auth, async u => {
     offs.forEach(f => f()); offs = []; usersOff?.(); usersOff = null;
@@ -75,6 +75,7 @@ async function openFirebase(change, fail) {
     like: (id, on) => F.updateDoc(mod(id), { likes: on ? F.arrayUnion(S.user.uid) : F.arrayRemove(S.user.uid) }),
     comments: (id, cb) => F.onSnapshot(kom(id), s => cb(list(s)), fail),
     comment: (id, text) => F.addDoc(kom(id), { uid: S.user.uid, ime: S.user.ime.slice(0, 80), text, ts: Date.now() }),
+    editComment: (id, k, text) => F.updateDoc(F.doc(db, 'mods', id, 'komentari', k), { text, izm: Date.now() }),
     delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
     // slika objave je u zasebnom dokumentu (objaveslike) i učitava se tek kad dođe na zaslon
     addPost(k, d, img) {
@@ -82,6 +83,14 @@ async function openFirebase(change, fail) {
       b.set(ref, { ...d, slika: !!img, uid: S.user.uid, ime: S.user.ime.slice(0, 80), ts: Date.now(), ...(k === 'ideje' ? { likes: [] } : {}) });
       if (img) { S.pic[ref.id] = img; b.set(F.doc(db, 'objaveslike', ref.id), { img, uid: S.user.uid }); }
       return b.commit();
+    },
+    // img: undefined = slika ostaje ista, '' = ukloni je, inače nova slika
+    async editPost(k, id, d, img) {
+      const o = S[k].find(x => x.id === id), b = F.writeBatch(db), izm = Date.now(), old = S.pic[id], pic = F.doc(db, 'objaveslike', id);
+      b.update(F.doc(db, k, id), { ...d, izm, slika: img === undefined ? !!o.slika : !!img });
+      if (img) { b.set(pic, { img, uid: o.uid }); S.pic[id] = img; } else if (img === '' && o.slika) { b.delete(pic); delete S.pic[id]; }
+      S.picV[id] = izm;
+      try { await b.commit(); } catch (e) { if (old === undefined) delete S.pic[id]; else S.pic[id] = old; throw e; }
     },
     postPic: async id => (await F.getDoc(F.doc(db, 'objaveslike', id))).data()?.img || '',
     delPost(k, id) { const b = F.writeBatch(db); if (S[k].find(x => x.id === id)?.slika) b.delete(F.doc(db, 'objaveslike', id)); b.delete(F.doc(db, k, id)); return b.commit(); },
@@ -102,7 +111,7 @@ function openDemo(change) {
     m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
   S.obavijesti = [{ id: 'o1', uid: 'x', ime: 'Primjer', naslov: 'Dobro došli', text: 'Primjer: ovdje administrator i vlasnik objavljuju novosti.', ts: now - day }];
-  S.izrada = [{ id: 'z1', uid: 'x', ime: 'Primjer', naslov: 'Torpedo 4806', text: 'Primjer: ovdje se pokazuje na čemu se trenutno radi.', ts: now - day }];
+  S.izrada = [{ id: 'z1', uid: 'x', ime: 'Primjer', naslov: 'Torpedo 4806', text: 'Primjer: ovdje se pokazuje na čemu se trenutno radi.', posto: 70, ts: now - day }];
   S.ideje = [{ id: 'i1', uid: 'x', ime: 'Primjer', naslov: 'Zmaj 780', text: 'Primjer ideje koju je predložio član.', ts: now - 2 * day, likes: ['x'] }];
   Object.assign(S, { ready: true, user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
@@ -121,8 +130,10 @@ function openDemo(change) {
     async like(id, on) { const o = get(id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },
     comments(id, cb) { watch = { id, cb }; ping(id); return () => { watch = null; }; },
     async comment(id, text) { (kom[id] ??= []).push({ id: 'k' + Date.now(), uid: 'me', ime: S.user.ime, text, ts: Date.now() }); ping(id); },
+    async editComment(id, k, text) { Object.assign(kom[id].find(x => x.id === k), { text, izm: Date.now() }); ping(id); },
     async delComment(id, k) { kom[id] = kom[id].filter(x => x.id !== k); ping(id); },
     async addPost(k, d, img) { const id = 'p' + Date.now(); if (img) S.pic[id] = img; S[k] = [{ ...d, slika: !!img, id, uid: 'me', ime: S.user.ime, ts: Date.now(), likes: [] }, ...S[k]]; change(); },
+    async editPost(k, id, d, img) { const o = S[k].find(x => x.id === id); if (img !== undefined) S.pic[id] = img; Object.assign(o, d, { izm: Date.now(), slika: img === undefined ? !!o.slika : !!img }); change(); },
     postPic: async id => S.pic[id] || '',
     async delPost(k, id) { S[k] = S[k].filter(x => x.id !== id); change(); },
     async likeIdea(id, on) { const o = S.ideje.find(x => x.id === id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },

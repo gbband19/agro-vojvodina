@@ -68,16 +68,17 @@ const RUB = {
 function renderHome() {
   const o = S.obavijesti, novo = (o || []).filter(x => x.ts > seen() && x.uid !== S.user?.uid).length, zadnje = o?.length ? o.reduce((a, b) => a.ts > b.ts ? a : b) : null;
   const red = (h, n, sub, br) => `<a data-r href="#${h}"><span class="ri" style="background:${RUB[h][0]}"><svg viewBox="${h === 'modovi' ? 77 : 74} 2 180 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${RUB[h][1]}</svg></span><span><b>${n}${br ? `<small>${br}</small>` : ''}</b><span class="mute">${sub}</span></span><i aria-hidden="true">›</i></a>`;
-  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('izrada', t.r_izr, !S.izrada ? t.load1 : S.izrada.length ? S.izrada.map(x => esc(x.naslov)).slice(0, 3).join(', ') : t.noizr) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
+  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('izrada', t.r_izr, !S.izrada ? t.load1 : S.izrada.length ? S.izrada.map(x => esc(x.naslov) + (x.posto ? ` (${+x.posto} %)` : '')).slice(0, 3).join(', ') : t.noizr) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
 }
 function renderFeed() {
   const ide = rub === 'ideje', izr = rub === 'izrada', all = S[rub];
   if (rub === 'obavijesti' && all?.length) mem('vidio', Math.max(seen(), ...all.map(o => o.ts)));
   $('fd-t').textContent = ide ? t.r_ide : izr ? t.r_izr : t.r_obav; $('fd-h').textContent = ide ? t.ideh : ''; $('fd-h').hidden = !ide;
-  $('fd-new').hidden = !(ide ? S.member : S.admin || (izr && S.upload)); $('fd-sum').textContent = '+ ' + (ide ? t.idenew : izr ? t.izrnew : t.obavnew);
+  $('fd-new').hidden = !(ide ? S.member : S.admin || (izr && S.upload)); $('fd-sum').textContent = fdEdit ? t.edit : '+ ' + (ide ? t.idenew : izr ? t.izrnew : t.obavnew);
+  $('fd-b').textContent = fdEdit ? t.saveed : t.save; $('fd-c').hidden = !fdEdit; $('fd-pr').hidden = !izr; showPosto();
   $('fd-list').innerHTML = !all ? `<p class="mute">${t.load1}</p>` : !all.length ? `<p class="mute">${ide ? t.noide : izr ? t.noizr : t.noobav}</p>` : [...all].sort((a, b) => (ide ? b.likes.length - a.likes.length : 0) || b.ts - a.ts).map(o => {
-    const on = ide && o.likes.includes(S.user?.uid);
-    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}</div>${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika && S.pic[o.id] !== '' ? `<div class="pp" data-p="${esc(o.id)}">${okPic(S.pic[o.id] || '') ? `<img src="${S.pic[o.id]}" alt="${esc(o.naslov)}">` : ''}</div>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${S.admin || ((ide || (izr && S.upload)) && o.uid === S.user?.uid) ? `<button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
+    const on = ide && o.likes.includes(S.user?.uid), pr = Math.max(0, Math.min(100, +o.posto || 0)), moze = S.admin || ((ide || (izr && S.upload)) && o.uid === S.user?.uid);
+    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}${o.izm ? `, ${t.edited}` : ''}</div>${izr && o.posto !== undefined ? `<div class="posto"><div role="progressbar" aria-valuenow="${pr}" aria-valuemin="0" aria-valuemax="100" aria-label="${t.done}"><i style="width:${pr}%"></i></div><b>${pr} %</b></div>` : ''}${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika && S.pic[o.id] !== '' ? `<div class="pp" data-p="${esc(o.id)}">${okPic(S.pic[o.id] || '') ? `<img src="${S.pic[o.id]}" alt="${esc(o.naslov)}">` : ''}</div>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${moze ? `<button class="btn line" data-ed="${esc(o.id)}">${t.edit}</button><button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
   }).join('');
   ppo.disconnect(); $('fd-list').querySelectorAll('.pp:empty').forEach(e => ppo.observe(e));
 }
@@ -86,13 +87,28 @@ const ppo = new IntersectionObserver(es => es.filter(x => x.isIntersecting).forE
   try { S.pic[id] = await api.postPic(id); if (view === 'feed') renderFeed(); } catch (err) { console.error(err); e.remove(); }
 }), { rootMargin: '400px' });
 $('fd-list').onclick = run(async e => {
-  const l = e.target.closest('[data-like]'), d = e.target.closest('[data-rm]'), o = S[rub]?.find(x => x.id === (l?.dataset.like || d?.dataset.rm)), r = rub; if (!o) return;
+  const l = e.target.closest('[data-like]'), d = e.target.closest('[data-rm]'), u = e.target.closest('[data-ed]'), o = S[rub]?.find(x => x.id === (l?.dataset.like || d?.dataset.rm || u?.dataset.ed)), r = rub; if (!o) return;
+  if (u) return editPost(o);
   if (l) await api.likeIdea(o.id, !o.likes.includes(S.user.uid));
-  if (d && await ask(t.delq(o.naslov))) { await api.delPost(r, o.id); toast(t.pdel); }
+  if (d && await ask(t.delq(o.naslov))) { await api.delPost(r, o.id); if (fdEdit?.id === o.id) clearFd(); toast(t.pdel); }
 });
-let fdPic = '';
+// uređivanje objave: ista forma, popunjena onim što je već objavljeno
+let fdPic = '', fdEdit = null;
+const showPosto = () => $('fd-pl').textContent = `${t.done}: ${$('fd-pv').value} %`;
+$('fd-pv').oninput = showPosto;
+async function editPost(o) {
+  clearFd(); const my = fdEdit = { id: o.id, pic: '' };
+  $('fd-n').value = o.naslov; $('fd-x').value = o.text; $('fd-pv').value = o.posto ?? 0; $('fd-new').open = true; renderFeed();
+  $('fd-new').scrollIntoView({ block: 'start', behavior: 'smooth' }); $('fd-n').focus({ preventScroll: true });
+  if (!o.slika) return;
+  $('fd-b').disabled = true;
+  try { const p = okPic(S.pic[o.id] || '') ? S.pic[o.id] : await api.postPic(o.id); if (fdEdit === my && okPic(p)) { my.pic = p; setFdPic(p); } }
+  catch (x) { if (fdEdit === my) clearFd(); throw x; } finally { $('fd-b').disabled = false; }
+}
 const setFdPic = p => { fdPic = p; $('fd-prev').innerHTML = p ? `<div class="pic"><img src="${p}" alt=""><button type="button" aria-label="${t.rm}">×</button></div>` : ''; $('fd-add').hidden = !!p; if (!p) $('fd-p').value = ''; };
-const clearFd = () => { $('fd-f').reset(); $('fd-new').open = false; setFdPic(''); };
+const clearFd = () => { fdEdit = null; $('fd-f').reset(); $('fd-new').open = false; setFdPic(''); if (view === 'feed') renderFeed(); };
+$('fd-c').onclick = clearFd;
+$('fd-new').ontoggle = () => { if (!$('fd-new').open && fdEdit) clearFd(); };
 $('fd-prev').onclick = e => { if (e.target.closest('button')) setFdPic(''); };
 $('fd-p').onchange = async e => {
   const f = e.target.files[0]; if (!f) return; const u = URL.createObjectURL(f); $('fd-b').disabled = true;
@@ -101,7 +117,8 @@ $('fd-p').onchange = async e => {
 $('fd-f').onsubmit = async e => {
   e.preventDefault(); const naslov = $('fd-n').value.trim(), text = $('fd-x').value.trim(), b = $('fd-b'); if (!naslov || !api) return;
   b.disabled = true;
-  try { await api.addPost(rub, { naslov, text }, fdPic); clearFd(); toast(t.pok); } catch (x) { fail(x); } finally { b.disabled = false; }
+  const d = { naslov, text, ...(rub === 'izrada' ? { posto: +$('fd-pv').value } : {}) }, ed = fdEdit;
+  try { if (ed) await api.editPost(rub, ed.id, d, fdPic === ed.pic ? undefined : fdPic); else await api.addPost(rub, d, fdPic); clearFd(); toast(ed ? t.edok : t.pok); } catch (x) { fail(x); } finally { b.disabled = false; }
 };
 
 /* ---------- Stranica moda ---------- */
@@ -124,7 +141,7 @@ function renderMod() {
 }
 function renderKoms() {
   const m = S.mods?.find(x => x.id === cur);
-  $('koms').innerHTML = koms.length ? [...koms].sort((a, b) => b.ts - a.ts).map(k => `<div class="kom"><div><b>${esc(k.ime)}</b> <span class="mute">${date(k.ts)}</span><p>${esc(k.text)}</p></div>${S.user && (k.uid === S.user.uid || (m && mayEdit(m))) ? `<button class="x" data-kd="${esc(k.id)}" aria-label="${t.del}">×</button>` : ''}</div>`).join('') : `<p class="mute">${t.nocom}</p>`;
+  $('koms').innerHTML = koms.length ? [...koms].sort((a, b) => b.ts - a.ts).map(k => k.id === ked?.id ? `<div class="kom"><div><textarea id="ked" rows="3" maxlength="1000" aria-label="${t.edit}">${esc(ked.text)}</textarea><div class="pa"><button class="btn" data-ks>${t.saveed}</button><button class="btn line" data-kc>${t.cancel}</button></div></div></div>` : `<div class="kom"><div><b>${esc(k.ime)}</b> <span class="mute">${date(k.ts)}${k.izm ? `, ${t.edited}` : ''}</span><p>${esc(k.text)}</p></div>${S.user && k.uid === S.user.uid ? `<button class="x" data-ke="${esc(k.id)}" aria-label="${t.edit}">✎</button>` : ''}${S.user && (k.uid === S.user.uid || (m && mayEdit(m))) ? `<button class="x" data-kd="${esc(k.id)}" aria-label="${t.del}">×</button>` : ''}</div>`).join('') : `<p class="mute">${t.nocom}</p>`;
 }
 $('d-side').onclick = run(async e => {
   const b = e.target.closest('#dl,#dlin,#like,#share,#del'), m = S.mods.find(x => x.id === cur); if (!b || !m) return;
@@ -138,7 +155,15 @@ $('d-side').onclick = run(async e => {
   }
   if (b.id === 'del' && await ask(t.delq(m.naziv))) { await api.del(m.id); location.hash = 'modovi'; toast(t.deleted); }
 });
-$('koms').onclick = run(async e => { const k = e.target.closest('[data-kd]'); if (k) await api.delComment(cur, k.dataset.kd); });
+let ked = null;   // komentar koji se upravo ispravlja
+$('koms').oninput = e => { if (ked && e.target.id === 'ked') ked.text = e.target.value; };
+$('koms').onclick = run(async e => {
+  const k = e.target.closest('[data-kd]'), u = e.target.closest('[data-ke]');
+  if (k) await api.delComment(cur, k.dataset.kd);
+  if (u) { ked = { id: u.dataset.ke, text: koms.find(x => x.id === u.dataset.ke).text }; renderKoms(); $('ked').focus(); }
+  if (e.target.closest('[data-kc]')) { ked = null; renderKoms(); }
+  if (e.target.closest('[data-ks]') && ked.text.trim()) { const x = ked; await api.editComment(cur, x.id, x.text.trim()); ked = null; renderKoms(); toast(t.edok); }
+});
 $('kf').onsubmit = e => { e.preventDefault(); run(async () => { const x = $('ktext').value.trim(); if (!x) return; await api.comment(cur, x); $('ktext').value = ''; })(); };
 const ask = (txt, yes = t.del) => new Promise(r => { const d = $('ask'); $('askt').textContent = txt; $('askY').textContent = yes; const end = v => { d.close(); r(v); }; $('askY').onclick = () => end(true); $('askN').onclick = () => end(false); d.oncancel = () => r(false); d.showModal(); });
 
@@ -243,7 +268,7 @@ function route() {
   if (view === 'feed' && rub !== h) { rub = h; clearFd(); }
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;
-  if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; $('ktext').value = ''; }
+  if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; link = null; ked = null; $('ktext').value = ''; }
   for (const v of ['home', 'list', 'mod', 'form', 'me', 'feed', 'app']) $('v-' + v).hidden = v !== view;
   if (was !== view || id) scrollTo(0, 0);
   render();
