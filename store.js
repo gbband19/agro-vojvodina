@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { mods: null, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
+export const S = { ready: false, mods: null, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -18,11 +18,13 @@ async function openFirebase(change, fail) {
   const mod = id => F.doc(db, 'mods', id), pics = id => F.doc(db, 'slike', id), links = id => F.doc(db, 'linkovi', id), kom = id => F.collection(db, 'mods', id, 'komentari');
   let offs = [], usersOff = null;
 
-  F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); });
+  // modovi se učitavaju tek kad je korisnik prijavljen i upisan kao član
+  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }));
 
   U.onAuthStateChanged(auth, async u => {
     offs.forEach(f => f()); offs = []; usersOff?.(); usersOff = null;
-    Object.assign(S, { user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
+    let reading = false;
+    Object.assign(S, { ready: true, mods: null, user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
     change();
     if (!u) return;
     try {
@@ -37,9 +39,10 @@ async function openFirebase(change, fail) {
         S.member = s.exists(); S.owner = !!s.data()?.vlasnik; S.admin = S.owner || S.adminUid === u.uid; S.upload = S.admin || !!s.data()?.upload;
         if (S.admin && !usersOff) usersOff = F.onSnapshot(F.collection(db, 'korisnici'), l => { S.users = list(l); change(); }, e => { usersOff = null; if (S.admin) fail(e); });
         if (!S.admin && usersOff) { usersOff(); usersOff = null; S.users = []; }
+        if (S.member && !reading) { reading = true; readMods(); }
         change();
       }, fail));
-    } catch (e) { fail(e); }
+    } catch (e) { if (S.user?.uid === u.uid) { S.mods ??= []; fail(e); change(); } }
   });
 
   return {
@@ -88,7 +91,7 @@ function openDemo(change) {
     m('d4', 'FAP 1620', 'vozila/kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
     m('d5', 'Zetor 5245', 'traktori/mali', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
-  Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
+  Object.assign(S, { ready: true, user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
   setTimeout(change);
   return {

@@ -213,11 +213,16 @@ function route() {
 }
 function render() {
   $('getapp').hidden = instalirana();
-  if (S.mods) window.__splashDone?.();
+  // bez prijave se vide samo ulaz, račun i stranica za preuzimanje aplikacije
+  const locked = S.ready && !S.user && !['app', 'me'].includes(view);
+  for (const v of ['list', 'mod', 'form', 'me', 'kat', 'app']) $('v-' + v).hidden = v !== view || locked;
+  $('v-gate').hidden = !locked;
+  if (!S.member) { unsub?.(); unsub = null; gal = []; koms = []; }
+  if (S.mods || (S.ready && !S.user) || view === 'app') window.__splashDone?.();
   if (api && S.admin && !demo) S.mods?.filter(m => m.link && !moved.has(m.id)).forEach(m => { moved.add(m.id); api.hideLink(m).catch(console.error); });
   renderMe(); renderList(); if (view === 'kat') renderKat(); if (view === 'app') renderApp();
   if (view === 'mod') {
-    if (api && cur && !unsub) {
+    if (api && S.member && cur && !unsub) {
       const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });
       api.images(id).then(p => { if (cur === id) { gal = p.filter(okPic); renderMod(); } }).catch(fail);
     }
