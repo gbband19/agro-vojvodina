@@ -80,7 +80,8 @@
       g.clearRect(0, 0, W, H);
       if (out > .3) el.classList.add('open');
       var fly = out * out;
-      for (var i = 0; i < P.length; i++) {
+      var clean = !out && t > FORM + 50;   // natpis je složen: crta se samo oštra verzija
+      for (var i = clean ? P.length : 0; i < P.length; i++) {
         var p = P[i], u = Math.min(1, Math.max(0, (t / FORM - p.w) / .72)), e = u * u * (3 - 2 * u), arc = Math.sin(u * Math.PI);
         var x = mix(p.x, p.tx, e) + p.mx * arc, y = mix(p.y, p.ty, e) + p.my * arc, z = mix(p.s0, p.s1, e), al = 1;
         if (out > 0) {
