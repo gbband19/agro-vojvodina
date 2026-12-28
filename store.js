@@ -3,7 +3,7 @@ import { firebaseConfig } from "./config.js";
 export const demo = !firebaseConfig.apiKey;
 
 /* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
-export const S = { ready: false, mods: null, obavijesti: null, ideje: null, pic: {}, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
+export const S = { ready: false, mods: null, obavijesti: null, izrada: null, ideje: null, pic: {}, user: null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null };
 
 export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
 
@@ -19,12 +19,12 @@ async function openFirebase(change, fail) {
   let offs = [], usersOff = null;
 
   // modovi se učitavaju tek kad je korisnik prijavljen i upisan kao član
-  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }), ...['obavijesti', 'ideje'].map(k => F.onSnapshot(F.query(F.collection(db, k), F.orderBy('ts', 'desc'), F.limit(100)), s => { S[k] = list(s); change(); }, e => { S[k] ??= []; fail(e); change(); })));
+  const readMods = () => offs.push(F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); }), ...['obavijesti', 'izrada', 'ideje'].map(k => F.onSnapshot(F.query(F.collection(db, k), F.orderBy('ts', 'desc'), F.limit(100)), s => { S[k] = list(s); change(); }, e => { S[k] ??= []; fail(e); change(); })));
 
   U.onAuthStateChanged(auth, async u => {
     offs.forEach(f => f()); offs = []; usersOff?.(); usersOff = null;
     let reading = false;
-    Object.assign(S, { ready: true, mods: null, obavijesti: null, ideje: null, user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
+    Object.assign(S, { ready: true, mods: null, obavijesti: null, izrada: null, ideje: null, user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, owner: false, upload: false, member: false, users: [], adminUid: null });
     change();
     if (!u) return;
     try {
@@ -102,6 +102,7 @@ function openDemo(change) {
     m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
   ];
   S.obavijesti = [{ id: 'o1', uid: 'x', ime: 'Primjer', naslov: 'Dobro došli', text: 'Primjer: ovdje administrator i vlasnik objavljuju novosti.', ts: now - day }];
+  S.izrada = [{ id: 'z1', uid: 'x', ime: 'Primjer', naslov: 'Torpedo 4806', text: 'Primjer: ovdje se pokazuje na čemu se trenutno radi.', ts: now - day }];
   S.ideje = [{ id: 'i1', uid: 'x', ime: 'Primjer', naslov: 'Zmaj 780', text: 'Primjer ideje koju je predložio član.', ts: now - 2 * day, likes: ['x'] }];
   Object.assign(S, { ready: true, user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, member: true, adminUid: 'me', users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
   let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);

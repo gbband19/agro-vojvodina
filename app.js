@@ -57,26 +57,27 @@ function renderList() {
 }
 
 /* ---------- Obavještenja i ideje ---------- */
-let rub = 'obavijesti';   // koja je rubrika otvorena: obavijesti | ideje
+let rub = 'obavijesti';   // koja je rubrika otvorena: obavijesti | izrada | ideje
 const seen = () => +mem('vidio') || 0;
 const RUB = {
   obavijesti: ['#c9341a', '<path fill="#fff6d0" d="M112 76h34l62-34v100l-62-34h-34z"/><path fill="#f4d35e" d="M122 110h24l8 34h-22z"/><path fill="none" stroke="#fff6d0" stroke-width="7" stroke-linecap="round" d="M222 74q10 18 0 36"/>'],
   modovi: ['#7fa650', ART.traktori[1]],
+  izrada: ['#e0a33a', '<g transform="rotate(45 164 92)"><path fill="#22351f" d="M155 82h18v72a9 9 0 0 1-18 0z"/><path fill="#22351f" d="M140 34v26l12 14h24l12-14V34l-14-6v26h-20V28z"/><circle cx="164" cy="150" r="4" fill="#e0a33a"/></g>'],
   ideje: ['#22351f', '<circle cx="160" cy="76" r="42" fill="#f4d35e"/><path fill="#f4d35e" d="M138 104h44v18h-44z"/><path fill="#fff6d0" d="M140 126h40v9h-40zM146 139h28v9h-28z"/><path fill="none" stroke="#22351f" stroke-width="5" d="M146 78l14 12 14-12M160 90v30"/>']
 };
 function renderHome() {
   const o = S.obavijesti, novo = (o || []).filter(x => x.ts > seen() && x.uid !== S.user?.uid).length, zadnje = o?.length ? o.reduce((a, b) => a.ts > b.ts ? a : b) : null;
   const red = (h, n, sub, br) => `<a data-r href="#${h}"><span class="ri" style="background:${RUB[h][0]}"><svg viewBox="${h === 'modovi' ? 77 : 74} 2 180 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${RUB[h][1]}</svg></span><span><b>${n}${br ? `<small>${br}</small>` : ''}</b><span class="mute">${sub}</span></span><i aria-hidden="true">›</i></a>`;
-  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
+  $('rubs').innerHTML = red('obavijesti', t.r_obav, !o ? t.load1 : zadnje ? esc(zadnje.naslov) : t.noobav, novo) + red('modovi', t.r_mod, S.mods ? t.mods(S.mods.length) : t.load1) + red('izrada', t.r_izr, !S.izrada ? t.load1 : S.izrada.length ? S.izrada.map(x => esc(x.naslov)).slice(0, 3).join(', ') : t.noizr) + red('ideje', t.r_ide, !S.ideje ? t.load1 : S.ideje.length ? t.nideja(S.ideje.length) : t.noide);
 }
 function renderFeed() {
-  const ide = rub === 'ideje', all = S[rub];
-  if (!ide && all?.length) mem('vidio', Math.max(seen(), ...all.map(o => o.ts)));
-  $('fd-t').textContent = ide ? t.r_ide : t.r_obav; $('fd-h').textContent = ide ? t.ideh : ''; $('fd-h').hidden = !ide;
-  $('fd-new').hidden = !(ide ? S.member : S.admin); $('fd-sum').textContent = '+ ' + (ide ? t.idenew : t.obavnew);
-  $('fd-list').innerHTML = !all ? `<p class="mute">${t.load1}</p>` : !all.length ? `<p class="mute">${ide ? t.noide : t.noobav}</p>` : [...all].sort((a, b) => (ide ? b.likes.length - a.likes.length : 0) || b.ts - a.ts).map(o => {
+  const ide = rub === 'ideje', izr = rub === 'izrada', all = S[rub];
+  if (rub === 'obavijesti' && all?.length) mem('vidio', Math.max(seen(), ...all.map(o => o.ts)));
+  $('fd-t').textContent = ide ? t.r_ide : izr ? t.r_izr : t.r_obav; $('fd-h').textContent = ide ? t.ideh : ''; $('fd-h').hidden = !ide;
+  $('fd-new').hidden = !(ide ? S.member : S.admin || (izr && S.upload)); $('fd-sum').textContent = '+ ' + (ide ? t.idenew : izr ? t.izrnew : t.obavnew);
+  $('fd-list').innerHTML = !all ? `<p class="mute">${t.load1}</p>` : !all.length ? `<p class="mute">${ide ? t.noide : izr ? t.noizr : t.noobav}</p>` : [...all].sort((a, b) => (ide ? b.likes.length - a.likes.length : 0) || b.ts - a.ts).map(o => {
     const on = ide && o.likes.includes(S.user?.uid);
-    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}</div>${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika && S.pic[o.id] !== '' ? `<div class="pp" data-p="${esc(o.id)}">${okPic(S.pic[o.id] || '') ? `<img src="${S.pic[o.id]}" alt="${esc(o.naslov)}">` : ''}</div>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${S.admin || (ide && o.uid === S.user?.uid) ? `<button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
+    return `<article class="post"><h3>${esc(o.naslov)}</h3><div class="mute">${esc(o.ime)}, ${date(o.ts)}</div>${o.text ? `<p class="text">${esc(o.text)}</p>` : ''}${o.slika && S.pic[o.id] !== '' ? `<div class="pp" data-p="${esc(o.id)}">${okPic(S.pic[o.id] || '') ? `<img src="${S.pic[o.id]}" alt="${esc(o.naslov)}">` : ''}</div>` : ''}<div class="pa">${ide ? `<button class="btn line" data-like="${esc(o.id)}" aria-pressed="${on}" aria-label="${t.like}">${on ? '♥' : '♡'} ${o.likes.length}</button>` : ''}${S.admin || ((ide || (izr && S.upload)) && o.uid === S.user?.uid) ? `<button class="btn line" data-rm="${esc(o.id)}">${t.del}</button>` : ''}</div></article>`;
   }).join('');
   ppo.disconnect(); $('fd-list').querySelectorAll('.pp:empty').forEach(e => ppo.observe(e));
 }
@@ -238,7 +239,7 @@ function texts() {
 const moved = new Set();
 function route() {
   const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
-  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : h === 'obavijesti' || h === 'ideje' ? 'feed' : h === 'app' ? 'app' : h === 'modovi' ? 'list' : 'home';
+  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : ['obavijesti', 'izrada', 'ideje'].includes(h) ? 'feed' : h === 'app' ? 'app' : h === 'modovi' ? 'list' : 'home';
   if (view === 'feed' && rub !== h) { rub = h; clearFd(); }
   if (view !== 'form') formReady = '';
   const id = view === 'mod' ? h.slice(2) : null;

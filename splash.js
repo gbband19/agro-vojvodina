@@ -93,7 +93,7 @@
         g.fillStyle = 'rgb(' + (mix(p.c[2], p.d[2], e) | 0) + ',' + (mix(p.c[3], p.d[3], e) | 0) + ',' + (mix(p.c[4], p.d[4], e) | 0) + ')';
         g.fillRect(x - z / 2, y - z / 2, z, z);
       }
-      if (!out && t > FORM - 150) { g.globalAlpha = Math.min(1, (t - FORM + 150) / 200); g.drawImage(crisp, ox, oy, tw, FH * s); }
+      if (!out && t > FORM - 150) { g.globalAlpha = Math.min(1, (t - FORM + 150) / 200); g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 18; g.drawImage(crisp, ox, oy, tw, FH * s); g.shadowBlur = 0; g.shadowColor = 'transparent'; }
       if (out < 1) requestAnimationFrame(frame); else close();
     }
     requestAnimationFrame(frame);
