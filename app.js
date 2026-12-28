@@ -140,7 +140,7 @@ function renderMe() {
   $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.user && S.adminUid === S.user.uid ? t.admin : S.owner ? t.owner : S.upload ? t.upl : S.user ? t.member : '';
   $('p-in').hidden = !!S.user; $('p-out').hidden = !S.user; $('p-users').hidden = !S.admin;
   $('p-lang').innerHTML = [['hr', 'Hrvatski'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
-  $('p-th').innerHTML = ['', 'light', 'dark'].map((k, i) => `<button data-h="${k}" aria-pressed="${k === (mem('theme') || '')}">${t.th[i]}</button>`).join('');
+  $('p-th').innerHTML = ['', 'light', 'dark'].map((k, i) => `<button data-h="${k}" aria-pressed="${k === (mem('theme') ?? 'dark')}">${t.th[i]}</button>`).join('');
   const role = u => u.vlasnik ? 'vlasnik' : u.upload ? 'objava' : 'korisnik', others = S.users.filter(u => u.id !== S.user?.uid).sort((a, b) => a.ime.localeCompare(b.ime, 'hr'));
   $('ulist').innerHTML = others.map(u => `<div class="usr"><b>${esc(u.ime)}</b>${u.id === S.adminUid ? `<span>${t.admin}</span>` : `<select data-u="${esc(u.id)}" aria-label="${esc(u.ime)}">${[['korisnik', t.member], ['objava', t.upl], ['vlasnik', t.owner]].map(([k, n]) => `<option value="${k}" ${k === role(u) ? 'selected' : ''}>${n}</option>`).join('')}</select>`}</div>`).join('') || `<p class="mute">${t.nousers}</p>`;
 }
@@ -153,8 +153,9 @@ $('ulist').onchange = async e => {
   renderMe();
 };
 $('p-lang').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { L = b.dataset.l; mem('lang', L); texts(); render(); } };
-const theme = h => { if (h) document.documentElement.dataset.theme = h; };
-theme(mem('theme'));
+// zadano je tamno, da na računalu izgleda isto kao na telefonu
+const theme = h => { if (h) document.documentElement.dataset.theme = h; else delete document.documentElement.dataset.theme; };
+theme(mem('theme') ?? 'dark');
 $('p-th').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; mem('theme', b.dataset.h); if (b.dataset.h) theme(b.dataset.h); else delete document.documentElement.dataset.theme; renderMe(); };
 
 /* ---------- Prikaz i navigacija ---------- */
