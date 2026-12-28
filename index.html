@@ -53,17 +53,14 @@ body::before{content:"";position:fixed;inset:0;z-index:-2;background:#c98a4b url
 body::after{content:"";position:fixed;inset:0;z-index:-1;background:light-dark(#fbfaf41a,#0a120cb3)}
 header{position:relative}
 header .ban{display:block;width:100%;height:clamp(200px,55.6vw,460px);object-fit:cover;object-position:50% 0;-webkit-mask-image:linear-gradient(#000 82%,#0000);mask-image:linear-gradient(#000 82%,#0000)}
-/* računalo: cijela slika kao na telefonu, a oko nje isti zalazak zamućen */
-@media(min-width:760px){
-  header .ban{width:min(100%,900px);height:auto;aspect-ratio:1079/600;margin:0 auto;-webkit-mask-image:linear-gradient(#000 84%,#0000),linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);mask-image:linear-gradient(#000 84%,#0000),linear-gradient(90deg,#0000,#000 14%,#000 86%,#0000);-webkit-mask-composite:source-in;mask-composite:intersect}
-  body::before{inset:-40px;filter:blur(16px)}
-}
+/* računalo: ista slika produžena u širinu, da se vidi cijela i oštra */
+@media(min-width:760px){body::before{background-image:url(pozadina-velika.jpg)}header .ban{height:max(min(55.6vw,500px),22.4vw);object-position:50% 0;-webkit-mask-image:linear-gradient(#000 88%,#0000);mask-image:linear-gradient(#000 88%,#0000)}}
 header h1,header p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #me{position:absolute;top:12px;right:14px;width:46px;height:46px;border-radius:50%;border:0;background:#22351f;color:#fbfaf4;font-weight:700;display:grid;place-items:center;box-shadow:0 1px 6px #0005}
 #demo{background:var(--wheat);color:#15201a;font-size:14px;padding:8px 16px;text-align:center}
 </style>
 <header>
-  <a href="#" aria-label="Agro Vojvodina"><img class="ban" src="banner.jpg" alt="" width="1079" height="600"></a>
+  <a href="#" aria-label="Agro Vojvodina"><picture><source media="(min-width:760px)" srcset="banner-siroko.jpg"><img class="ban" src="banner.jpg" alt="" width="1079" height="600"></picture></a>
   <h1><a href="#" id="ime"></a></h1><p id="pod"></p><button id="me"></button>
 </header>
 <div id="demo" hidden></div>
