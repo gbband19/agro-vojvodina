@@ -29,13 +29,12 @@
   }
   function close() { document.documentElement.style.overflow = ''; el.remove(); }
 
-  // Natpis: tamna zaobljena pločica 360 × 92 s listom od kockica i bijelim slovima AGVO
+  // Natpis u polju 360 × 92: list od kockica i bijela slova AGVO
   var FW = 360, FH = 92, LEAF = [
     '.........KKKKKK.', '.....KKKKHHHHLK.', '...KKHHHHLLLLLK.', '..KHHLLLLLLLVLK.', '.KHLLLLLLLLVLLK.', '.KHLLLLLLVVLLLK.', 'KHLLLLLVVLLLLLK.', 'KHLLLVVLLLLLLK..',
     'KHLLVLLLLLLLLK..', 'KHLVLLLLLLLLK...', 'KLVLLLLLLLLLK...', '.KVLLLLLLLKK....', '.KSKLLLKKK......', '.KSKKKK.........', '.KSK............', '..K.............'],
     COL = { K: '#0a0f08', L: '#b6ea45', H: '#ecffb8', V: '#4c8a26', S: '#58a87a' };
   function word(g) {
-    g.fillStyle = '#34343a'; g.beginPath(); g.moveTo(22, 0); g.arcTo(FW, 0, FW, FH, 22); g.arcTo(FW, FH, 0, FH, 22); g.arcTo(0, FH, 0, 0, 22); g.arcTo(0, 0, FW, 0, 22); g.closePath(); g.fill();
     LEAF.forEach(function (row, y) { for (var x = 0; x < 16; x++) if (COL[row[x]]) { g.fillStyle = COL[row[x]]; g.fillRect(23 + x * 4, 14 + y * 4, 4.05, 4.05); } });
     g.fillStyle = 'rgb(' + CREAM + ')'; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     var f = '600 100px Inter, "Helvetica Neue", Arial, sans-serif'; g.font = f;
