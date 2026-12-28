@@ -139,7 +139,7 @@ function renderMe() {
   $('me').textContent = S.user ? S.user.ime.trim()[0]?.toUpperCase() || '?' : '☰'; $('me').setAttribute('aria-label', t.profile);
   $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.user && S.adminUid === S.user.uid ? t.admin : S.owner ? t.owner : S.upload ? t.upl : S.user ? t.member : '';
   $('p-in').hidden = !!S.user; $('p-out').hidden = !S.user; $('p-users').hidden = !S.admin;
-  $('p-lang').innerHTML = [['hr', 'Hrvatski'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
+  $('p-lang').innerHTML = [['hr', 'Izvorno'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
   $('p-th').innerHTML = ['', 'light', 'dark'].map((k, i) => `<button data-h="${k}" aria-pressed="${k === (mem('theme') ?? 'dark')}">${t.th[i]}</button>`).join('');
   const role = u => u.vlasnik ? 'vlasnik' : u.upload ? 'objava' : 'korisnik', others = S.users.filter(u => u.id !== S.user?.uid).sort((a, b) => a.ime.localeCompare(b.ime, 'hr'));
   $('ulist').innerHTML = others.map(u => `<div class="usr"><b>${esc(u.ime)}</b>${u.id === S.adminUid ? `<span>${t.admin}</span>` : `<select data-u="${esc(u.id)}" aria-label="${esc(u.ime)}">${[['korisnik', t.member], ['objava', t.upl], ['vlasnik', t.owner]].map(([k, n]) => `<option value="${k}" ${k === role(u) ? 'selected' : ''}>${n}</option>`).join('')}</select>`}</div>`).join('') || `<p class="mute">${t.nousers}</p>`;
