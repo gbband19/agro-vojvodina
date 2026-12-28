@@ -28,6 +28,26 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 </head>
 <body>
 <style>
+#splash{position:fixed;inset:0;z-index:50;color:#fbfaf4;text-align:center}
+#splash::before{content:"";position:absolute;inset:0;background:#22351f;transition:opacity .6s}
+#sLogo{position:absolute;left:50%;top:46%;width:min(72vw,320px);aspect-ratio:1;transform:translate(-50%,-50%);border:0;padding:0;background:none;color:inherit;border-radius:50%;-webkit-tap-highlight-color:transparent;cursor:default}
+#sLogo:focus{outline:none}
+#sLogo svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#sLogo circle{fill:none;stroke-width:3.2;stroke:#ffffff24}#sRing{stroke:#f4d35e!important;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+#sImg{position:absolute;left:8%;top:8%;width:84%;height:84%;border-radius:50%}
+#sPct,#sTap{position:absolute;left:0;right:0;top:calc(46% + min(36vw,160px) + 26px);transition:opacity .35s}
+#sPct{font:800 28px/1 Aleo,Georgia,serif;font-variant-numeric:tabular-nums}#sTap{font-weight:600;font-size:18px;opacity:0}
+#sCanvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.ready #sPct{opacity:0}.ready #sTap{opacity:1}.ready #sLogo{cursor:pointer;animation:beat 1.6s ease-in-out infinite}
+@keyframes beat{50%{transform:translate(-50%,-50%) scale(1.05)}}
+.burst #sLogo,.burst #sPct,.burst #sTap{visibility:hidden}.open::before{opacity:0}.open{pointer-events:none}.out{opacity:0;transition:opacity .4s}
+</style>
+<div id="splash" role="progressbar" aria-label="Agro Vojvodina" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <button type="button" id="sLogo" disabled><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47"/><circle id="sRing" cx="50" cy="50" r="47" pathLength="100"/></svg><img id="sImg" src="logo.png" alt=""></button>
+  <div id="sPct">0 %</div><div id="sTap"></div><canvas id="sCanvas"></canvas>
+</div>
+<script src="splash.js"></script>
+<style>
 header{background:var(--green);color:#fbfaf4}
 .hin{max-width:1080px;margin:0 auto;padding:16px;display:flex;align-items:center;gap:16px}
 .hin img{display:block;width:clamp(112px,32vw,168px);height:auto;border-radius:50%;background:#fbfaf4;box-shadow:0 0 0 4px #fbfaf4}

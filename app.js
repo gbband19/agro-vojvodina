@@ -2,6 +2,7 @@ import { APP } from "./config.js";
 import { T, KAT } from "./i18n.js";
 import { S, demo, open } from "./store.js";
 
+window.__splash?.(50);
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem('fsmods-' + k); localStorage.setItem('fsmods-' + k, v); } catch (e) { return null; } };
@@ -173,6 +174,7 @@ function route() {
   render();
 }
 function render() {
+  if (S.mods) window.__splashDone?.();
   renderMe(); renderList();
   if (view === 'mod') {
     if (api && cur && !unsub) {
@@ -191,5 +193,5 @@ $('kats').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { kat 
 $('q').oninput = $('sort').onchange = renderList;
 addEventListener('hashchange', route);
 texts(); route();
-open(render, fail).then(a => { api = a; render(); }).catch(e => { S.mods ??= []; fail(e); render(); });
+open(render, fail).then(a => { window.__splash?.(80); api = a; render(); }).catch(e => { S.mods ??= []; fail(e); render(); });
 if (!demo && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
