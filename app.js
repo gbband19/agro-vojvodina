@@ -1,0 +1,195 @@
+import { APP } from "./config.js";
+import { T, KAT } from "./i18n.js";
+import { S, demo, open } from "./store.js";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const mem = (k, v) => { try { if (v === undefined) return localStorage.getItem('fsmods-' + k); localStorage.setItem('fsmods-' + k, v); } catch (e) { return null; } };
+let L = mem('lang'); if (!T[L]) L = /^de/i.test(navigator.language) ? 'de' : /^en/i.test(navigator.language) ? 'en' : 'hr';
+let t = T[L], api = null, kat = '', cur = null, unsub = null, pics = [], gal = [], koms = [];
+let got = {}; try { got = JSON.parse(mem('got')) || {}; } catch (e) {}   // koju verziju je ovaj uređaj preuzeo
+
+const date = ms => new Date(ms).toLocaleDateString(L === 'en' ? 'en-GB' : L);
+const okPic = s => /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s);
+const okLink = s => /^https:\/\/[^\s]+$/i.test(s);
+const mayEdit = m => S.admin || (S.upload && S.user && m.uid === S.user.uid);
+let tt; const toast = x => { $('toast').textContent = x; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 3000); };
+const fail = e => { console.error(e); const c = e?.code || ''; toast(/permission/.test(c) ? t.e_perm : /network|unavailable/.test(c) ? t.e_net : t.err + (c || e?.message || e)); };
+const run = f => async (...a) => { try { if (!api) return; await f(...a); } catch (e) { fail(e); } };
+
+/* ---------- Crtež za mod bez slike ---------- */
+const W = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#15201a"/><circle cx="${x}" cy="${y}" r="${r * .45}" fill="#f4d35e"/>`;
+const ART = {
+  traktori: ['#7fa650', `<path fill="#c9341a" d="M150 78h74q9 0 11 9l3 25H150zM112 78h40v34h-48q0-22 8-34z"/><path fill="#15201a" d="M108 38h56v6h-56zM202 50h6v28h-6z"/><path fill="none" stroke="#15201a" stroke-width="5" d="M116 42l-4 38M157 42l-4 38"/>${W(122, 112, 30)}${W(222, 122, 20)}`],
+  kamioni: ['#e0a13a', `<path fill="#1d5631" d="M70 66h110l-6 44H70z"/><path fill="#c9341a" d="M188 56h38q6 0 9 8l9 24v26h-56z"/><path fill="#fff6d0" d="M200 64h24l8 22h-32z"/><path fill="#15201a" d="M66 110h178v8H66z"/>${W(96, 124, 17)}${W(134, 124, 17)}${W(218, 124, 17)}`],
+  kombajni: ['#2f7a45', `<path fill="#f4d35e" d="M86 54h110v54H86z"/><path fill="#fff6d0" d="M198 58h26l10 30h-36z"/><path fill="#c9341a" d="M228 104h42v26h-34z"/><path fill="none" stroke="#15201a" stroke-width="7" d="M100 52 60 36"/>${W(182, 116, 25)}${W(104, 124, 16)}`],
+  prikljucci: ['#7fa650', `<path fill="#f4d35e" d="M116 46h84q14 0 14 14v36q0 14-14 14h-84q-14 0-14-14V60q0-14 14-14z"/><path fill="none" stroke="#15201a" stroke-width="6" d="M50 82v34M270 82v34M50 86h220M160 110v20"/><path fill="none" stroke="#fff6d0" stroke-width="4" stroke-dasharray="4 6" d="M50 118l-12 28M50 118l12 28M270 118l-12 28M270 118l12 28"/>${W(158, 128, 18)}`],
+  prikolice: ['#e0a13a', `<path fill="#c9341a" d="M82 58h156l-8 48H90z"/><path fill="none" stroke="#7d2413" stroke-width="4" d="M120 60v44M160 60v44M200 60v44"/><path fill="#15201a" d="M40 108h198v7H40z"/>${W(118, 122, 18)}${W(204, 122, 18)}`],
+  palete: ['#2f7a45', `<g fill="#fff6d0"><rect x="92" y="78" width="64" height="38" rx="9"/><rect x="164" y="78" width="64" height="38" rx="9"/><rect x="128" y="36" width="64" height="38" rx="9"/></g><path fill="#c9341a" d="M108 92h32v9h-32zM180 92h32v9h-32zM144 50h32v9h-32z"/><path fill="#e0a13a" d="M82 120h156v8H82zM82 136h156v7H82zM86 126h16v12H86zM152 126h16v12h-16zM218 126h16v12h-16z"/>`],
+  zgrade: ['#e0a13a', `<path fill="#7d2413" d="M74 80l86-46 86 46z"/><path fill="#c9341a" d="M88 80h144v64H88z"/><path fill="#fff6d0" d="M134 96h52v48h-52z"/><path stroke="#c9341a" stroke-width="4" d="M134 96l52 48M186 96l-52 48"/>`],
+  mape: ['#2f7a45', `<path fill="#f4d35e" d="M60 40h84v46H60z"/><path fill="#7fa650" d="M152 40h108v46H152z"/><path fill="#e0a13a" d="M60 94h126v46H60z"/><path fill="#fff6d0" d="M194 94h66v46h-66z"/><path fill="#c9341a" d="M168 112q-20-26-20-38a20 20 0 0 1 40 0q0 12-20 38z"/><circle cx="168" cy="74" r="7" fill="#fff"/>`],
+  skripte: ['#16351f', `<path fill="none" stroke="#f4d35e" stroke-width="11" d="M122 58 88 90l34 32M198 58l34 32-34 32M174 48l-28 84"/>`],
+  ostalo: ['#7fa650', `<path fill="#e0a13a" d="M100 62h120v72H100z"/><path fill="#c9341a" d="M92 46h136v20H92zM152 66h16v68h-16z"/>`]
+};
+const art = k => { const [bg, g] = ART[k] || ART.ostalo; return `<svg viewBox="0 0 320 180" aria-hidden="true"><path fill="${bg}" d="M0 0h320v180H0z"/><path fill="#1d5631" d="M0 142h320v38H0z"/>${g}</svg>`; };
+const picture = (src, k, alt) => okPic(src || '') ? `<img src="${src}" alt="${esc(alt)}">` : art(k);
+
+/* ---------- Popis ---------- */
+function badge(m) {
+  if (got[m.id] && got[m.id] !== m.ver) return t.b_upd;
+  return !got[m.id] && Date.now() - m.upd < 7 * 864e5 ? t.b_new : '';
+}
+const katName = k => t.kat[KAT.indexOf(k)] || t.kat[9];
+function renderList() {
+  $('kats').innerHTML = ['', ...KAT.filter(k => k === kat || S.mods?.some(m => m.kat === k))].map(k => `<button data-k="${k}" aria-pressed="${k === kat}">${k ? katName(k) : t.all}</button>`).join('');
+  $('add').hidden = !(S.upload && !$('v-list').hidden);
+  const q = $('q').value.trim().toLowerCase(), by = $('sort').value;
+  const all = S.mods || [];
+  const list = all.filter(m => (!kat || m.kat === kat) && (!q || `${m.naziv} ${m.autor} ${m.opis}`.toLowerCase().includes(q)))
+    .sort((a, b) => by === 'dl' ? b.dl - a.dl : by === 'like' ? b.likes.length - a.likes.length : by === 'az' ? a.naziv.localeCompare(b.naziv, 'hr') : b.upd - a.upd);
+  $('count').textContent = S.mods ? t.mods(list.length) : '';
+  $('grid').innerHTML = list.map(m => { const b = badge(m); return `<a class="mod" href="#m-${esc(m.id)}"><div class="pic">${picture(m.cover, m.kat, m.naziv)}${b ? `<span class="tag">${b}</span>` : ''}</div><h3>${esc(m.naziv)}</h3><div class="mute">${esc(katName(m.kat))}, v${esc(m.ver)}${m.mb ? `, ${esc(m.mb)} MB` : ''}</div><div class="mute">${t.dls}: ${+m.dl || 0} &nbsp; ♥ ${m.likes.length}</div></a>`; }).join('');
+  $('none').hidden = list.length > 0; $('none').textContent = !S.mods ? t.load : all.length ? t.none : t.nomods;
+}
+
+/* ---------- Stranica moda ---------- */
+function renderMod() {
+  const m = S.mods?.find(x => x.id === cur);
+  $('kf').hidden = !S.user || !m; $('klog').hidden = !!S.user || !m;
+  if (!m) { $('gal').innerHTML = ''; $('d-side').innerHTML = $('d-main').innerHTML = ''; $('d-head').innerHTML = `<p>${S.mods ? t.gone : t.load}</p>`; return; }
+  const list = gal.length ? gal : [m.cover], liked = S.user && m.likes.includes(S.user.uid);
+  const key = m.id + list.length + list[0]?.length + m.kat;
+  if ($('gal').dataset.key !== key) { $('gal').dataset.key = key; $('gal').innerHTML = list.map(p => `<div class="pic ${list.length > 1 ? 'many' : ''}">${picture(p, m.kat, m.naziv)}</div>`).join(''); }
+  $('d-head').innerHTML = `<h1 id="d-name">${esc(m.naziv)}</h1><div class="mute">${esc(katName(m.kat))}</div>`;
+  $('d-main').innerHTML = `${m.opis ? `<h2>${t.desc}</h2><p class="text">${esc(m.opis)}</p>` : ''}${m.novo ? `<h2>${t.news} (${esc(m.ver)})</h2><p class="text">${esc(m.novo)}</p>` : ''}
+    <h2>${t.inst}</h2><ol><li>${t.i1}</li><li>${t.i2}</li><li>${t.i3}</li></ol>`;
+  $('d-side').innerHTML = `<div class="acts"><a class="btn get" id="dl" href="${okLink(m.link) ? esc(m.link) : '#'}" target="_blank" rel="noopener noreferrer">${t.dl}${m.mb ? ` (${esc(m.mb)} MB)` : ''}</a>
+    <button class="btn line" id="like" aria-pressed="${!!liked}" aria-label="${t.like}">${liked ? '♥' : '♡'} ${m.likes.length}</button><button class="btn line" id="share">${t.share}</button>
+    ${mayEdit(m) ? `<a class="btn line" href="#uredi-${esc(m.id)}">${t.edit}</a><button class="btn line" id="del">${t.del}</button>` : ''}</div>
+    ${got[m.id] ? `<p class="mute">${esc(t.have(got[m.id]))}</p>` : ''}
+    <dl>${[[t.ver, m.ver], [t.date, date(m.upd)], [t.author, m.autor || '–'], [t.mp, m.mp ? t.yes : t.no], [t.dls, +m.dl || 0]].map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>`;
+  renderKoms();
+}
+function renderKoms() {
+  const m = S.mods?.find(x => x.id === cur);
+  $('koms').innerHTML = koms.length ? [...koms].sort((a, b) => b.ts - a.ts).map(k => `<div class="kom"><div><b>${esc(k.ime)}</b> <span class="mute">${date(k.ts)}</span><p>${esc(k.text)}</p></div>${S.user && (k.uid === S.user.uid || (m && mayEdit(m))) ? `<button class="x" data-kd="${esc(k.id)}" aria-label="${t.del}">×</button>` : ''}</div>`).join('') : `<p class="mute">${t.nocom}</p>`;
+}
+$('d-side').onclick = run(async e => {
+  const b = e.target.closest('#dl,#like,#share,#del'), m = S.mods.find(x => x.id === cur); if (!b || !m) return;
+  if (b.id === 'dl') { const first = got[m.id] !== m.ver; got[m.id] = m.ver; mem('got', JSON.stringify(got)); if (first) await api.dl(m.id); }
+  if (b.id === 'like') { if (!S.user) return api.login(); await api.like(m.id, !m.likes.includes(S.user.uid)); }
+  if (b.id === 'share') {
+    const url = location.href;
+    if (navigator.share && !demo) return navigator.share({ title: m.naziv, url }).catch(() => {});
+    try { await navigator.clipboard.writeText(url); toast(t.copied); } catch (x) { toast(t.copyfail); }
+  }
+  if (b.id === 'del' && await ask(t.delq(m.naziv))) { await api.del(m.id); location.hash = ''; toast(t.deleted); }
+});
+$('koms').onclick = run(async e => { const k = e.target.closest('[data-kd]'); if (k) await api.delComment(cur, k.dataset.kd); });
+$('kf').onsubmit = e => { e.preventDefault(); run(async () => { const x = $('ktext').value.trim(); if (!x) return; await api.comment(cur, x); $('ktext').value = ''; })(); };
+const ask = txt => new Promise(r => { const d = $('ask'); $('askt').textContent = txt; d.returnValue = ''; $('askY').onclick = () => d.close('y'); $('askN').onclick = () => d.close(''); d.onclose = () => r(d.returnValue === 'y'); d.showModal(); });
+
+/* ---------- Obrazac ---------- */
+let editId = null, formReady = '';
+async function openForm(id) {
+  const m = id && S.mods?.find(x => x.id === id);
+  if (formReady === (id || 'novi') || (id && !m)) return;   // ne diraj ono što se već upisuje
+  formReady = id || 'novi'; editId = id; const v = m || { ver: '1.0.0.0', mp: true, kat: KAT[0], autor: S.user?.ime };
+  for (const [k, f] of Object.entries({ name: 'naziv', link: 'link', kat: 'kat', ver: 'ver', mb: 'mb', autor: 'autor', desc: 'opis', news: 'novo' })) $('f-' + k).value = v[f] ?? '';
+  $('f-mp').checked = !!v.mp; $('f-pics').value = ''; pics = []; thumbs();
+  if (m) { $('f-save').disabled = true; try { const p = await api.images(id); if (editId === id) { pics = p.filter(okPic); thumbs(); $('f-save').disabled = false; } } catch (e) { fail(e); } }
+  else $('f-save').disabled = false;
+}
+const thumbs = () => $('thumbs').innerHTML = pics.map((p, i) => `<div class="pic"><img src="${p}" alt=""><button type="button" data-i="${i}" aria-label="${t.rm}">×</button></div>`).join('');
+$('thumbs').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { pics.splice(+b.dataset.i, 1); thumbs(); } };
+// Slike se smanjuju u pregledniku i spremaju u bazu (jedan dokument smije imati najviše 1 MB)
+async function shrink(src, w, max) {
+  const im = new Image(); im.src = src; await im.decode();
+  const c = document.createElement('canvas');
+  for (let k = Math.min(1, w / im.naturalWidth, w / im.naturalHeight); ; k *= .8) {
+    c.width = Math.max(1, im.naturalWidth * k); c.height = Math.max(1, im.naturalHeight * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    for (const q of [.82, .7, .55]) { const d = c.toDataURL('image/jpeg', q); if (d.length <= max) return d; }
+  }
+}
+$('f-pics').onchange = async e => {
+  for (const f of [...e.target.files].slice(0, 5 - pics.length)) {
+    const u = URL.createObjectURL(f);
+    try { pics.push(await shrink(u, 1280, 180000)); thumbs(); } catch (x) { toast(t.badpic); }
+    URL.revokeObjectURL(u);
+  }
+  e.target.value = '';
+};
+$('mf').onsubmit = async e => {
+  e.preventDefault(); if (!api) return;
+  const val = k => $('f-' + k).value.trim(), link = val('link');
+  if (!okLink(link)) { toast(t.badlink); return $('f-link').focus(); }
+  const old = editId && S.mods.find(x => x.id === editId), b = $('f-save'); b.disabled = true; b.textContent = t.saving;
+  try {
+    const cover = pics[0] ? await shrink(pics[0], 560, 60000) : '';
+    const id = await api.save(editId, { naziv: val('name'), link, kat: val('kat'), ver: val('ver'), mb: +val('mb') || 0, autor: val('autor'), mp: $('f-mp').checked, opis: val('desc'), novo: val('news'), cover, upd: old && old.ver === val('ver') ? old.upd : Date.now() }, pics);
+    formReady = ''; toast(t.saved); location.hash = 'm-' + id;
+  } catch (x) { fail(x); } finally { b.disabled = false; b.textContent = t.save; }
+};
+
+/* ---------- Račun ---------- */
+function renderMe() {
+  $('me').textContent = S.user ? S.user.ime.trim()[0]?.toUpperCase() || '?' : '☰'; $('me').setAttribute('aria-label', t.profile);
+  $('p-name').textContent = S.user ? S.user.ime : t.profile; $('p-role').textContent = S.admin ? t.admin : S.upload ? t.upl : '';
+  $('p-in').hidden = !!S.user; $('p-out').hidden = !S.user; $('p-users').hidden = !S.admin;
+  $('p-lang').innerHTML = [['hr', 'Hrvatski'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<button data-l="${k}" aria-pressed="${k === L}">${n}</button>`).join('');
+  $('p-th').innerHTML = ['', 'light', 'dark'].map((k, i) => `<button data-h="${k}" aria-pressed="${k === (mem('theme') || '')}">${t.th[i]}</button>`).join('');
+  $('ulist').innerHTML = S.users.filter(u => u.id !== S.user?.uid).map(u => `<label class="chk"><input type="checkbox" data-u="${esc(u.id)}" ${u.upload ? 'checked' : ''}><span>${esc(u.ime)}</span></label>`).join('');
+}
+$('me').onclick = () => location.hash = 'racun';
+$('p-out').onclick = run(() => api.logout());
+document.querySelectorAll('[data-login]').forEach(b => b.onclick = run(() => api.login()));
+$('ulist').onchange = run(e => api.setUpload(e.target.dataset.u, e.target.checked));
+$('p-lang').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { L = b.dataset.l; mem('lang', L); texts(); render(); } };
+const theme = h => { if (h) document.documentElement.dataset.theme = h; };
+theme(mem('theme'));
+$('p-th').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; mem('theme', b.dataset.h); if (b.dataset.h) theme(b.dataset.h); else delete document.documentElement.dataset.theme; renderMe(); };
+
+/* ---------- Prikaz i navigacija ---------- */
+function texts() {
+  t = T[L]; document.documentElement.lang = L;
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t[e.dataset.t]);
+  $('ime').textContent = APP.ime; $('pod').textContent = APP.podnaslov; if (!demo) document.title = APP.ime;
+  $('demo').hidden = !demo; $('demo').textContent = t.demo; $('add').textContent = '+ ' + t.add;
+  $('q').placeholder = t.search; $('q').setAttribute('aria-label', t.search); $('ktext').placeholder = t.comph; $('ktext').setAttribute('aria-label', t.comph); $('sort').setAttribute('aria-label', t.sort);
+  const s = $('sort').value || 'new', k = $('f-kat').value;
+  $('sort').innerHTML = ['new', 'dl', 'like', 'az'].map(x => `<option value="${x}">${t['s_' + x]}</option>`).join(''); $('sort').value = s;
+  $('f-kat').innerHTML = KAT.map((x, i) => `<option value="${x}">${t.kat[i]}</option>`).join(''); if (k) $('f-kat').value = k;
+}
+let view = 'list';
+function route() {
+  const h = location.hash.slice(1), edit = h.startsWith('uredi-') ? h.slice(6) : null, was = view;
+  view = h.startsWith('m-') ? 'mod' : h === 'novi' || edit ? 'form' : h === 'racun' ? 'me' : 'list';
+  if (view !== 'form') formReady = '';
+  const id = view === 'mod' ? h.slice(2) : null;
+  if (id !== cur) { unsub?.(); unsub = null; cur = id; gal = []; koms = []; $('ktext').value = ''; }
+  for (const v of ['list', 'mod', 'form', 'me']) $('v-' + v).hidden = v !== view;
+  if (was !== view || id) scrollTo(0, 0);
+  render();
+}
+function render() {
+  renderMe(); renderList();
+  if (view === 'mod') {
+    if (api && cur && !unsub) {
+      const id = cur; unsub = api.comments(id, k => { if (cur === id) { koms = k; renderKoms(); } });
+      api.images(id).then(p => { if (cur === id) { gal = p.filter(okPic); renderMod(); } }).catch(fail);
+    }
+    renderMod();
+  }
+  if (view === 'form') {
+    const h = location.hash.slice(1), id = h.startsWith('uredi-') ? h.slice(6) : null, m = S.mods?.find(x => x.id === id);
+    $('mf').hidden = !(S.upload && (!id || (m && mayEdit(m)))); $('f-title').textContent = id ? t.f_edit : t.f_new;
+    if (api && !$('mf').hidden) openForm(id);
+  }
+}
+$('kats').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { kat = b.dataset.k; renderList(); } };
+$('q').oninput = $('sort').onchange = renderList;
+addEventListener('hashchange', route);
+texts(); route();
+open(render, fail).then(a => { api = a; render(); }).catch(e => { S.mods ??= []; fail(e); render(); });
+if (!demo && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

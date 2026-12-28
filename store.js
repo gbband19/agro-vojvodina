@@ -1,0 +1,103 @@
+// Podaci: Firebase kad je config.js popunjen, inače proba u memoriji s primjerima.
+import { firebaseConfig } from "./config.js";
+export const demo = !firebaseConfig.apiKey;
+
+/* S = stanje koje čita app.js; change() javlja da se nešto promijenilo */
+export const S = { mods: null, user: null, admin: false, upload: false, users: [] };
+
+export async function open(change, fail) { return demo ? openDemo(change) : openFirebase(change, fail); }
+
+async function openFirebase(change, fail) {
+  const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+  const [A, U, F] = await Promise.all([import(V + "firebase-app.js"), import(V + "firebase-auth.js"), import(V + "firebase-firestore.js")]);
+  const app = A.initializeApp(firebaseConfig), auth = U.getAuth(app);
+  let db;
+  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  catch (e) { db = F.getFirestore(app); }
+  const list = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+  const mod = id => F.doc(db, 'mods', id), pics = id => F.doc(db, 'slike', id), kom = id => F.collection(db, 'mods', id, 'komentari');
+  let offs = [];
+
+  F.onSnapshot(F.collection(db, 'mods'), s => { S.mods = list(s); change(); }, e => { S.mods ??= []; fail(e); change(); });
+
+  U.onAuthStateChanged(auth, async u => {
+    offs.forEach(f => f()); offs = [];
+    Object.assign(S, { user: u ? { uid: u.uid, ime: u.displayName || 'Korisnik' } : null, admin: false, upload: false, users: [] });
+    change();
+    if (!u) return;
+    try {
+      const a = F.doc(db, 'config', 'admin'), me = F.doc(db, 'korisnici', u.uid);
+      let as = await F.getDoc(a);
+      if (!as.exists()) { await F.setDoc(a, { uid: u.uid }).catch(() => {}); as = await F.getDoc(a); }   // prva prijava = administrator
+      if (!(await F.getDoc(me)).exists()) await F.setDoc(me, { ime: S.user.ime.slice(0, 80), upload: false });
+      if (S.user?.uid !== u.uid) return;
+      S.admin = as.data()?.uid === u.uid;
+      offs.push(F.onSnapshot(me, s => { S.upload = S.admin || !!s.data()?.upload; change(); }, fail));
+      if (S.admin) offs.push(F.onSnapshot(F.collection(db, 'korisnici'), s => { S.users = list(s); change(); }, fail));
+      change();
+    } catch (e) { fail(e); }
+  });
+
+  return {
+    async login() {
+      const p = new U.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' });
+      try { await U.signInWithPopup(auth, p); }
+      catch (e) {
+        if (/closed-by-user|cancelled/.test(e.code)) return;
+        if (/popup-blocked|not-supported/.test(e.code)) return U.signInWithRedirect(auth, p);
+        throw e;
+      }
+    },
+    logout: () => U.signOut(auth),
+    async save(id, data, images) {
+      const ref = id ? mod(id) : F.doc(F.collection(db, 'mods')), b = F.writeBatch(db);
+      if (id) b.update(ref, data); else b.set(ref, { ...data, uid: S.user.uid, ts: data.upd, dl: 0, likes: [] });
+      b.set(pics(ref.id), { list: images });
+      await b.commit(); return ref.id;
+    },
+    async del(id) {
+      const ks = await F.getDocs(kom(id)), b = F.writeBatch(db);
+      ks.docs.slice(0, 450).forEach(d => b.delete(d.ref)); b.delete(pics(id)); b.delete(mod(id));
+      await b.commit();
+    },
+    images: async id => (await F.getDoc(pics(id))).data()?.list || [],
+    dl: id => F.updateDoc(mod(id), { dl: F.increment(1) }),
+    like: (id, on) => F.updateDoc(mod(id), { likes: on ? F.arrayUnion(S.user.uid) : F.arrayRemove(S.user.uid) }),
+    comments: (id, cb) => F.onSnapshot(kom(id), s => cb(list(s)), fail),
+    comment: (id, text) => F.addDoc(kom(id), { uid: S.user.uid, ime: S.user.ime.slice(0, 80), text, ts: Date.now() }),
+    delComment: (id, k) => F.deleteDoc(F.doc(db, 'mods', id, 'komentari', k)),
+    setUpload: (uid, on) => F.updateDoc(F.doc(db, 'korisnici', uid), { upload: on })
+  };
+}
+
+function openDemo(change) {
+  const day = 864e5, now = Date.now(), link = 'https://github.com/';
+  const pic = {}, kom = { d1: [{ id: 'k1', uid: 'x', ime: 'Primjer', text: 'Ovako izgleda komentar.', ts: now - day }] };
+  const m = (id, naziv, kat, ver, mb, d, opis, novo) => ({ id, naziv, kat, ver, mb, opis, novo, autor: "Agro Vojvodina", mp: true, link, cover: '', uid: 'me', ts: now - d * day - 9 * day, upd: now - d * day, dl: 0, likes: [] });
+  S.mods = [
+    m('d1', 'Balkan Pack', 'palete', '2.0.0.0', 180, 1, 'Vreće, palete i kanisteri domaćih marki. Marka, kultura i količina biraju se u trgovini.', 'Primjer: ovdje piše što je novo u verziji.'),
+    m('d2', 'Torpedo 7506', 'traktori', '1.0.0.0', 95, 3, 'Primjer opisa moda.', ''),
+    m('d3', 'Agromehanika Kranj 600 l', 'prikljucci', '1.1.0.0', 42, 8, 'Primjer opisa moda.', ''),
+    m('d4', 'FAP 1620', 'kamioni', '1.0.0.0', 120, 14, 'Primjer opisa moda.', ''),
+    m('d5', 'Zetor 5245', 'traktori', '1.0.0.0', 88, 20, 'Primjer opisa moda.', '')
+  ];
+  Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true, users: [{ id: 'me', ime: 'Greba', upload: true }, { id: 'x', ime: 'Primjer', upload: false }] });
+  let watch = null; const get = id => S.mods.find(x => x.id === id), ping = id => watch?.id === id && watch.cb([...(kom[id] || [])]);
+  setTimeout(change);
+  return {
+    async login() { Object.assign(S, { user: { uid: 'me', ime: 'Greba' }, admin: true, upload: true }); change(); },
+    async logout() { Object.assign(S, { user: null, admin: false, upload: false }); change(); },
+    async save(id, data, images) {
+      if (id) Object.assign(get(id), data); else { id = 'n' + Date.now(); S.mods.push({ ...data, id, uid: 'me', ts: data.upd, dl: 0, likes: [] }); }
+      pic[id] = images; change(); return id;
+    },
+    async del(id) { S.mods = S.mods.filter(x => x.id !== id); change(); },
+    images: async id => pic[id] || [],
+    async dl(id) { get(id).dl++; change(); },
+    async like(id, on) { const o = get(id); o.likes = o.likes.filter(u => u !== 'me'); if (on) o.likes.push('me'); change(); },
+    comments(id, cb) { watch = { id, cb }; ping(id); return () => { watch = null; }; },
+    async comment(id, text) { (kom[id] ??= []).push({ id: 'k' + Date.now(), uid: 'me', ime: S.user.ime, text, ts: Date.now() }); ping(id); },
+    async delComment(id, k) { kom[id] = kom[id].filter(x => x.id !== k); ping(id); },
+    async setUpload(uid, on) { S.users.find(u => u.id === uid).upload = on; change(); }
+  };
+}
